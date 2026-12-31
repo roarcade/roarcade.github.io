@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Smoothie Bar</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#1a0830">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  :root { --accent: #ff9a2e; --accent-deep: #b3560a; }
+  html, body { height: 100%; overflow: hidden; touch-action: none; color: #fff; background: #1a0830; }
+  body { background: radial-gradient(110% 50% at 50% 0%, #6a2bb8, transparent 70%), linear-gradient(#35105f, #1a0830); }
+  .overlay { display: none; } .overlay.show { display: flex; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
+  #board { flex: 1; position: relative; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #tip { min-height: 22px; padding: 0 16px 8px; text-align: center; font: 400 17px/1.15 var(--font-display); -webkit-text-stroke: 3.5px var(--plum); paint-order: stroke fill; }
+  #tools { display: flex; justify-content: center; gap: 34px; }
+  .tool { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 64px; border: 0; background: none; color: #fff; cursor: pointer; touch-action: manipulation;
+    font: 400 14px/1 var(--font-display); -webkit-text-stroke: 3px var(--plum); paint-order: stroke fill; }
+  .tool .g-ib svg { width: 28px; height: 28px; }
+  .tool:disabled { opacity: .45; }
+  .tool .u-badge { top: -6px; right: 2px; -webkit-text-stroke: 0; }
+  .tool .u-badge.ad { background: var(--pink); }
+  #grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 8px; margin: 2px 0 18px; }
+  #grid button { height: 48px; font: 400 19px/1 var(--font-display); cursor: pointer; }
+  #grid small { display: block; height: 7px; margin-top: 3px; }
+  #grid small i { display: inline-block; width: 7px; height: 7px; margin: 0 1px; border-radius: 50%; background: rgba(42, 14, 63, .55); }
+  #grid small i.on { background: #fff08a; box-shadow: 0 0 0 1px var(--plum); }
+</style>
+<link rel="stylesheet" href="ui/ui.css">
+<link rel="stylesheet" href="ui/game.css">
+<script src="progression.js"></script>
+</head>
+<body>
+<div id="app">
+  <header class="g-hud">
+    <div class="g-l"><button class="g-ib" id="pauseBtn" aria-label="Pause"><i class="g-pause"></i></button><button class="g-ib" id="sndBtn" aria-label="Sound"></button></div>
+    <div class="g-c"><div class="g-title" id="lvl">LEVEL 1</div><div class="g-sub" id="pours"></div></div>
+    <div class="g-r"><button class="g-ib" id="resetBtn" aria-label="Restart level"><img class="ki" src="ui/kit/replay.webp" alt=""></button></div>
+  </header>
+  <div id="board"><canvas id="cv" aria-label="Glasses of smoothie"></canvas></div>
+  <div id="tip" aria-live="polite"></div>
+  <div id="tools">
+    <button class="tool" id="undoBtn"><span class="g-ib"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4L3 9l5 5"/><path d="M4 9h10a6 5.5 0 010 11h-3"/></svg></span>Undo</button>
+    <button class="tool" id="hintBtn"><span class="g-ib gold"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 1.500a7.500 7.500 0 00-4 13.800V17h8v-1.700a7.500 7.500 0 00-4-13.800z"/><rect x="8" y="18.500" width="8" height="4" rx="2"/></svg></span>Hint<b class="u-badge" id="hintN">1</b></button>
+    <button class="tool" id="glassBtn"><span class="g-ib"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h12l-1.500 17h-9z"/><path d="M20 3v7M16.500 6.500h7"/></svg></span>Glass<b class="u-badge ad" id="glassN">1</b></button>
+  </div>
+</div>
+
+<div id="startOv" class="overlay show"><div class="card">
+  <div class="logo">SMOOTHIE<span>BAR</span></div>
+  <div class="u-line">Fill each glass with one colour</div>
+  <div id="grid"></div>
+  <button class="btn" id="playBtn">PLAY LEVEL 1</button>
+</div></div>
+<div id="pauseOv" class="overlay"><div class="card">
+  <div class="hd">PAUSED</div>
+  <div class="tag" id="pauseTag"></div>
+  <button class="btn" id="resumeBtn">RESUME</button>
+  <button class="btn alt" id="restartBtn">RESTART LEVEL</button>
+  <button class="btn alt lvBtn">LEVELS</button>
+</div></div>
+<div id="winOv" class="overlay"><div class="card">
+  <div class="hd">ALL SERVED!</div>
+  <div class="stars" id="winStars"></div>
+  <div class="tag" id="winTag"></div>
+  <button class="btn" id="nextBtn">NEXT LEVEL</button>
+  <button class="btn alt" id="replayBtn">REPLAY</button>
+  <button class="btn alt lvBtn">LEVELS</button>
+</div></div>
+<div id="failOv" class="overlay"><div class="card">
+  <div class="hd">STUCK!</div>
+  <div class="tag">No useful pour is left. Take one back or start over.</div>
+  <button class="btn" id="failUndo">UNDO A POUR</button>
+  <button class="btn ad" id="failGlass">EXTRA GLASS</button>
+  <button class="btn alt" id="failRestart">RESTART LEVEL</button>
+  <button class="btn alt lvBtn">LEVELS</button>
+</div></div>
+
+<script src="smoothie-bar/rules.js"></script>
+<script src="smoothie-bar/levels.js"></script>
+<script src="smoothie-bar/game.js"></script>
+<script src="ui/ui.js"></script>
+<script src="ui/game.js"></script>
+<script>GUI.sound(document.getElementById('sndBtn'));</script>
+<script src="ui/tutorial.js"></script>
+<script src="lobby.js"></script>
+</body>
+</html>

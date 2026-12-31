@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Smash Fiesta</title>
+<meta name="theme-color" content="#0b0420">
+<style>
+  :root { --bg: #0b0420; --muted: #c9b5ff; --gold: #ffd84a; --plum: #2a0e3f; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { height: 100%; background: var(--bg); color: #fff; font-family: Rubik, system-ui, sans-serif; overflow: hidden; touch-action: none; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; padding: 0 12px calc(env(safe-area-inset-bottom) + 12px); --accent: #ff3dbb; --accent-deep: #a3127a; }
+  #top { margin: 0 -12px; padding-bottom: 2px; }
+  #lvl.bonus { color: #ff7ad0; }
+  #hudL .pop { display: inline-block; animation: hpop .25s; } @keyframes hpop { 40% { transform: scale(1.35); } }
+  #board { flex: 1; position: relative; margin-top: 8px; border-radius: 22px; overflow: hidden; border: 4px solid var(--plum); box-shadow: 0 0 0 3px #ffd84a, 0 6px 0 3px var(--plum); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  /* the ball rack: the loaded ball big, the next ones small */
+  #rack { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: flex-end; gap: 4px; pointer-events: none; z-index: 2; }
+  #rack .now { position: relative; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 40% 35%, #7b3ae8, #4c1a9e); border: 3px solid var(--gold); box-shadow: 0 0 0 3px var(--plum), 0 4px 0 3px var(--plum); }
+  #rack .now img { width: 44px; height: 44px; object-fit: contain; }
+  #rack .now b { position: absolute; right: -8px; top: -8px; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 13px; background: #ff4a6a; border: 3px solid var(--plum); font: 400 15px/20px 'Lilita One', sans-serif; text-align: center; }
+  #rack .nx { width: 30px; height: 30px; object-fit: contain; opacity: .95; filter: drop-shadow(0 2px 0 rgba(42, 14, 63, .7)); }
+  #rack.load .now img { animation: load .3s cubic-bezier(.3, 1.6, .5, 1); } @keyframes load { from { transform: scale(.3) translateX(30px); } }
+  .flyc { position: fixed; width: 30px; height: 30px; margin: -15px 0 0 -15px; z-index: 50; pointer-events: none; }
+  /* the level goal and the star pace: what to do, and how many shots still earn three stars */
+  #goal { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 2; max-width: calc(100% - 16px); }
+  #goal.drop .st { animation: hpop .35s; }
+  .overlay { display: none; } .overlay.show { display: flex; }
+</style>
+<link rel="stylesheet" href="ui/ui.css">
+<link rel="stylesheet" href="ui/game.css">
+<script src="progression.js"></script>
+<script>window.__naT0=performance.now();window.__naReport=function(o){var r=null;try{if(window.NA&&NA.reportRun){o.durationMs=Math.round(performance.now()-window.__naT0);r=NA.reportRun(o);}}catch(e){}window.__naT0=performance.now();return r;};</script>
+</head>
+<body>
+<div id="app">
+  <header class="g-hud" id="top">
+    <div class="g-l"><button class="g-ib" id="pauseBtn" aria-label="Pause"><i class="g-pause"></i></button><button class="g-ib" id="sndBtn" aria-label="Sound"></button></div>
+    <div class="g-c"><div class="g-title" id="lvl">LEVEL 1</div><div class="g-chip ic" id="hudL"><img src="smash-fest/can.webp" alt=""><b id="left">0</b></div></div>
+    <div class="g-r"><button class="g-ib" id="resetBtn" aria-label="Restart level"><img class="ki" src="ui/kit/replay.webp" alt=""></button></div>
+  </header>
+  <div id="board"><canvas id="cv"></canvas>
+    <div id="rack"><div class="now"><img id="rackNow" src="smash-fest/ball-fiesta.webp" alt=""><b id="balls">0</b></div><span id="rackNext"></span></div>
+    <div id="goal" class="g-strip"><span id="goalT"></span><span class="st" id="goalS"></span></div>
+  </div>
+</div>
+
+<div id="startOv" class="overlay show"><div class="card">
+  <div class="logo">SMASH<span>FIESTA</span></div>
+  <div class="tag">Fire the fiesta cannon and knock every tin can off its stand.</div>
+  <ul class="how">
+    <li><i></i><span><b>Drag</b> to aim, <b>let go</b> to fire.</span></li>
+    <li><i></i><span>Knock the cans <b>off the stand</b>. New balls join as you go!</span></li>
+    <li><i></i><span>Every 5th level is a <b>piñata party</b> full of coins.</span></li>
+  </ul>
+  <button class="btn" id="playBtn">PLAY LEVEL 1</button>
+  <div class="best" id="bestStart"></div>
+</div></div>
+
+<div id="pauseOv" class="overlay"><div class="card">
+  <div class="hd">PAUSED</div>
+  <div class="tag" id="pauseTag"></div>
+  <button class="btn" id="resumeBtn">RESUME</button>
+  <button class="btn alt" id="restartBtn">RESTART LEVEL</button>
+  <button class="btn alt" id="skipBtn" data-dev="skip">SKIP LEVEL</button>
+</div></div>
+
+<div id="winOv" class="overlay"><div class="card">
+  <div class="hd" id="winHd">SMASHED!</div>
+  <div class="stars" id="winStars"></div>
+  <div class="stats"><div class="stat"><div class="v" id="stScore">0</div><div class="k">Score</div></div><div class="stat"><div class="v" id="stLeft">0</div><div class="k" id="stLeftK">Balls left</div></div></div>
+  <div class="tag" id="winTag"></div>
+  <button class="btn" id="nextBtn">NEXT LEVEL</button>
+  <button class="btn alt" id="replayBtn">REPLAY</button>
+</div></div>
+
+<div id="failOv" class="overlay"><div class="card">
+  <div class="hd">OUT OF BALLS</div>
+  <div class="tag">Some cans are still standing. Hit low to topple the whole stack!</div>
+  <button class="btn ad" id="moreBtn">+5 BALLS<small>Watch an ad to keep going</small></button>
+  <button class="btn" id="retryBtn">TRY AGAIN</button>
+</div></div>
+
+<script type="module">
+import * as THREE from './vendor/three-0.160.0.module.min.js';
+import * as CANNON from './vendor/cannon-es-0.20.0.js';
+const $ = id => document.getElementById(id);
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const NA_haptic = k => { try { window.NA && NA.haptic && NA.haptic(k); } catch (e) {} };
+const calmMotion = () => { try { return !!(window.NA && NA.settings && NA.settings.reducedMotion); } catch (e) { return false; } };
+const prog = () => { const p = store.get('sf_prog', { level: 1, stars: [] }); if (p.level < LEVELS.length && p.stars[p.level - 1]) p.level++; return p; }; // whoever finished the old last level goes straight on to the new ones
+// save id stays smash-fest / sf_prog so old progress carries over
+const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* =====================================================================================
+   World scale: one block is 0.8 m. Gravity is a little above real so toys fall with weight.
+   Physics runs at a fixed 240 Hz (4 substeps per 60 Hz frame) and is drawn interpolated.
+   ===================================================================================== */
+const S = 0.8, TOP = 1.6, CAN_R = 0.36, CAN_H = 0.8, STEP = 1 / 240, FLIGHT = 0.56;
+let G = 28, GB = 21, CAN_M = .25; // toys fall with a snappy weight (G); a flying ball follows a slightly softer arc (GB) until its first hit
+const CAM = { x: 2.2, y: 6.2, z: 11, ly: 2.4 };
+let DEPTH = 1.9; // stand depth (z); the domino level uses a long one
+
+/* ---------- ball types. r = radius (m), mass (kg-ish), f = friction, e = bounce ---------- */
+const BALLS = {
+  ball:   { name: 'Fiesta Ball', desc: 'Your trusty rubber ball', img: 'ball-fiesta', r: .44, mass: 2, f: .6, e: .45 },
+  cannon: { name: 'Cannonball', desc: 'Heavy iron. Punches right through', img: 'ball-cannon', r: .42, mass: 7, f: .2, e: .02, heavy: true, fly: .9 },
+  snow:   { name: 'Snowball', desc: 'Shatters into chunks that keep flying', img: 'ball-snow', r: .46, mass: 1.6, f: .5, e: 0, shatter: true }
+};
+const CHUNK = { r: .2, mass: .6, f: .6, e: .05, gFly: 8 }; // chunks fly flat (gFly) until they hit something
+
+/* ---------- materials: friction and bounce per material, contact pairs are combined below ---------- */
+// mass ratios: a fiesta ball (2 kg) outweighs an ice cube (1.1 kg) and a crate (1.2 kg); stone (3.6 kg) needs the cannonball (7 kg)
+const PH = {
+// friction is high enough that a stack hit above its middle tips over as one instead of its blocks squirting out
+  ice:   { density: 2.2, f: .6, e: .03 }, wood: { density: 2.4, f: .8, e: .04 }, stone: { density: 7, f: .9, e: .01 },
+  can:   { f: .5, e: .08 }, stand: { f: .8, e: .01 }, ground: { f: .9, e: 0 }
+};
+
+/* =====================================================================================
+   Levels. Pieces are dropped onto a height map, so a level reads like building with toys:
+   row(kind, n, x, gap) lays a row centred on x; put(kind, x) drops one piece; plank(x, w) lays a board.
+   A level's queue lists the balls in firing order; a ball type is introduced on its own level.
+   ===================================================================================== */
+// goal: the line shown at the top of the board. par: shots for 3 stars (par + 1 gives 2 stars, any clear gives 1).
+const LEVELS = [
+  { goal: 'Knock the cans off', par: 2, q: 'ball*5', stand: 3, build: B => { B.row('can', 3, 0, .06); B.row('can', 2); B.row('can', 1); } },                                       // 1 can pyramid
+  { goal: 'Topple the tower', par: 1, q: 'ball*4', stand: 3, build: B => { B.put('crate', 0); B.put('ice', 0); B.put('crate', 0); B.put('can', 0); B.put('can', 0); } },    // 2 one tower: hit it high
+  { goal: 'Smash the ice wall', par: 2, q: 'cannon*4', stand: 3, build: B => { B.row('ice', 3); B.row('ice', 3); B.row('can', 3); B.row('can', 2); } },                               // 3 cannonball: the wall
+  { goal: 'Bring down the bridge', par: 2, q: 'ball,cannon,ball,cannon,ball', stand: 4.6, build: B => { [-1.6, 1.6].forEach(x => { B.put('crate', x); B.put('ice', x); }); B.put('can', 0); B.plank(0, 4.2); B.row('can', 3, 0, .3); B.put('can', 0); } }, // 4 bridge
+  { pinata: 5, q: 'ball,cannon,ball,cannon,ball,cannon,ball,cannon' },                                                                                                                   // 5 piñata
+  { goal: 'Snowball the three towers', par: 1, q: 'snow*4', stand: 5.2, build: B => { [-1.9, 0, 1.9].forEach(x => { B.put('crate', x); B.put('can', x); B.put('can', x); }); } },   // 6 snowball: three towers
+  { goal: 'Break the stone fort', par: 2, q: 'cannon,cannon,snow,ball,cannon,snow', stand: 4.4, build: B => { B.row('stone', 4, 0, .02); B.row('ice', 4, 0, .02); B.row('can', 4, 0, .02); B.row('can', 2, 0, .5); } }, // 7 stone fort
+  { goal: 'Start the dominoes', par: 2, q: 'ball,snow,cannon,ball,snow,ball', stand: 5, depth: 4.6, build: B => { [-1.35, 1.35].forEach(x => B.dominoes(x, 5)); } },                      // 8 domino lanes
+  { goal: 'Fell the giant tower', par: 2, q: 'ball,cannon,snow,ball,cannon', stand: 3.2, build: B => { ['stone', 'crate', 'ice', 'crate', 'ice'].forEach(k => B.row(k, 2, 0, .03)); B.row('can', 2, 0, .06); B.put('can', 0); } }, // 9 tall tower
+  { pinata: 6, q: 'snow,cannon,ball,snow,cannon,ball,snow,cannon,ball' },                                                                                                                // 10 piñata
+  { goal: 'Clear the can castle', par: 3, q: 'cannon,snow,ball,cannon,snow,ball,cannon', stand: 4.8, build: B => { B.row('stone', 5, 0, .02); B.row('ice', 5, 0, .02); B.row('can', 5); B.row('can', 4); B.row('can', 3); } }, // 11 can castle
+  { goal: 'Topple the twin towers', par: 3, q: 'ball,cannon,snow,ball,cannon,snow,ball', stand: 6.2, build: B => { [-1.7, 1.7].forEach(x => { for (let i = 0; i < 4; i++) B.put(i % 2 ? 'ice' : 'crate', x); }); B.plank(0, 4.4); B.row('can', 5, 0, .14); [-2.85, 2.85].forEach(x => { B.put('stone', x); B.put('can', x); }); } }, // 12 twin towers
+  { goal: 'Empty the can cellar', par: 3, q: 'cannon,snow,ball,cannon,snow,ball,cannon,snow', stand: 5, build: B => { [-1.75, 0, 1.75].forEach(x => { B.put('stone', x); B.put('stone', x); }); [-.875, .875].forEach(x => { B.put('can', x); B.put('can', x); }); B.plank(0, 4.6); B.row('ice', 3, 0, .4); B.row('can', 3); } }, // 13 can cellar
+  { goal: 'Clear all three piles', par: 3, q: 'cannon,snow,ball,cannon,snow,ball,cannon', stand: 7.2, build: B => { ['stone', 'stone', 'ice', 'can', 'can'].forEach(k => B.put(k, -2.8)); B.row('ice', 3); B.row('crate', 2); B.row('can', 2); B.row('can', 1); ['crate', 'ice', 'crate', 'can'].forEach(k => B.put(k, 2.8)); } }, // 14 grand finale
+  { pinata: 7, q: 'cannon,snow,ball,cannon,snow,ball,cannon,snow,ball,cannon' },                                                                                                         // 15 piñata
+  // 16-30: the can range. Cans are the stars here; lanes put them at different depths.
+  { goal: 'Knock out the can shelves', par: 3, q: 'ball,cannon,ball,cannon,ball,cannon', stand: 4, build: B => { B.row('can', 4, 0, .16); B.plank(0, 3.8); B.row('can', 4, 0, .16); B.plank(0, 3.8); B.row('can', 3, 0, .16); } }, // 16 shelves
+  { goal: 'Two pyramids, front and back', par: 3, q: 'ball,cannon,ball,cannon,ball,cannon', stand: 3.4, depth: 3.6, build: B => { [1.1, -1.1].forEach(z => B.lane(z, () => { [3, 2, 1].forEach(n => B.row('can', n, 0, .06)); })); } }, // 17 front and back
+  { goal: 'Sweep the staircase', par: 2, q: 'snow,ball,cannon,snow,ball,cannon', stand: 5.2, build: B => { [1, 2, 3, 2, 1].forEach((n, i) => { const x = (i - 2) * 1.02; for (let k = 0; k < n; k++) B.put(k % 2 ? 'ice' : 'crate', x); B.put('can', x); }); } }, // 18 staircase
+  { goal: 'Tip the seesaws', par: 3, q: 'ball,snow,ball,cannon,ball,snow', stand: 6.4, build: B => { [-1.75, 1.75].forEach(x => { B.put('stone', x); B.plank(x, 3); [-1.05, 0, 1.05].forEach(d => B.put('can', x + d)); B.put('can', x); }); } }, // 19 seesaws
+  { pinata: 8, q: 'ball,cannon,snow,ball,cannon,snow,ball,cannon,snow,ball,cannon' },                                                                                                    // 20 piñata
+  { goal: 'The giant can pyramid', par: 3, q: 'cannon,ball,snow,cannon,ball,snow,cannon', stand: 4.6, build: B => { [5, 4, 3, 2, 1].forEach(n => B.row('can', n, 0, .06)); } },            // 21 giant pyramid
+  { goal: 'Empty the grandstand', par: 5, q: 'cannon,snow,cannon,ball,cannon,snow,cannon,ball', stand: 3.2, depth: 4, build: B => { [1.3, 0, -1.3].forEach((z, i) => B.lane(z, () => { for (let k = 0; k < i; k++) B.row('ice', 3, 0, .1); B.row('can', 3, 0, .18); })); } }, // 22 grandstand
+  { goal: 'Raid the ice house', par: 3, q: 'cannon,snow,cannon,ball,cannon,snow,ball', stand: 4.8, build: B => { [-1.8, 1.8].forEach(x => { for (let k = 0; k < 2; k++) B.put('ice', x); }); B.row('can', 3, 0, .16); B.row('can', 2, 0, .16); B.plank(0, 4.6); B.row('can', 4, 0, .2); B.row('can', 3, 0, .2); } }, // 23 ice house
+  { goal: 'Clear the four pillars', par: 3, q: 'ball,snow,cannon,ball,snow,cannon,ball', stand: 6.6, build: B => { [-2.6, -.87, .87, 2.6].forEach((x, i) => { B.put('stone', x); if (i % 3) { B.put('crate', x); B.put('ice', x); } B.put('can', x); B.put('can', x); }); } }, // 24 pillars
+  { pinata: 9, q: 'cannon,ball,snow,cannon,ball,snow,cannon,ball,snow,cannon,ball,snow' },                                                                                               // 25 piñata
+  { goal: 'Pyramids under the bridge', par: 4, q: 'cannon,snow,ball,cannon,snow,ball,cannon,ball', stand: 7, build: B => { [-3, 0, 3].forEach(x => { for (let k = 0; k < 3; k++) B.put(k % 2 ? 'ice' : 'crate', x); }); [-1.5, 1.5].forEach(x => { B.row('can', 2, x, .06); B.put('can', x); }); B.plank(-1.6, 3.1); B.plank(1.6, 3.1); B.row('can', 6, 0, .2); } }, // 26 bridge
+  { goal: 'Three lanes of dominoes', par: 5, q: 'ball,cannon,ball,cannon,ball,cannon,snow,ball', stand: 5.6, depth: 4.6, build: B => { [-1.9, 0, 1.9].forEach(x => B.dominoes(x, 5)); } },         // 27 dominoes
+  { goal: 'Check out the can hotel', par: 3, q: 'cannon,ball,cannon,snow,cannon,ball,cannon', stand: 4.2, build: B => { for (let f = 0; f < 3; f++) { B.put('crate', -1.5); B.put('can', -.5); B.put('can', .5); B.put('crate', 1.5); B.plank(0, 4); } B.row('can', 4, 0, .16); } }, // 28 hotel
+  { goal: 'Grand finale: clear it all', par: 4, q: 'cannon,cannon,snow,ball,cannon,snow,ball,cannon,snow', stand: 7, depth: 3.4, build: B => { B.lane(1, () => { [-2.4, 2.4].forEach(x => { B.put('stone', x); B.put('can', x); B.put('can', x); }); }); B.lane(-.9, () => { B.row('stone', 6, 0, .1); B.row('ice', 6, 0, .1); B.row('can', 5, 0, .06); B.row('can', 4, 0, .06); B.row('can', 3, 0, .06); }); } }, // 29 grand finale
+  { pinata: 10, q: 'cannon,snow,ball,cannon,snow,ball,cannon,snow,ball,cannon,snow,ball,cannon' }                                                                                        // 30 grand piñata
+];
+const NUM = LEVELS.length;
+const KIND = {
+  ice:   { w: S, h: S, d: S, mat: 'ice', look: 'ice' }, crate: { w: S, h: S, d: S, mat: 'wood', look: 'crate' }, stone: { w: S, h: S, d: S, mat: 'stone', look: 'stone' },
+  can:   { w: CAN_R * 2, h: CAN_H, d: CAN_R * 2, mat: 'can', can: true },
+  domino: { w: .9, h: 1.4, d: .2, mat: 'ice', look: 'ice' }
+};
+function parseQueue(q) { const out = []; q.split(',').forEach(p => { const [t, n] = p.split('*'); for (let i = 0; i < (+n || 1); i++) out.push(t.trim()); }); return out; }
+function plan(n) {
+  const L = LEVELS[n - 1], pieces = [], CELL = .05; let hm = new Map(), laneZ = 0;
+  const H = (x0, x1) => { let h = TOP; for (let c = Math.round(x0 / CELL); c < Math.round(x1 / CELL); c++) h = Math.max(h, hm.get(c) || TOP); return h; };
+  const setH = (x0, x1, h) => { for (let c = Math.round(x0 / CELL); c < Math.round(x1 / CELL); c++) hm.set(c, h); };
+  const put = (k, x, w) => { const K = KIND[k] || { w, h: .24, d: S, mat: 'wood', look: 'plank' }; w = w || K.w; const y = H(x - w / 2 + .02, x + w / 2 - .02); pieces.push({ k, x, z: laneZ, y: y + K.h / 2 + .002, w, h: K.h, d: K.d }); setH(x - w / 2, x + w / 2, y + K.h + .002); };
+  const B = {
+    put, plank: (x, w) => put('plank', x, w),
+    row: (k, n, x = 0, gap = .03) => { const w = KIND[k].w; for (let i = 0; i < n; i++) put(k, x + (i - (n - 1) / 2) * (w + gap)); },
+    // everything built inside fn stands at depth z (+ is nearer the cannon), on its own heights
+    lane: (z, fn) => { const h0 = hm; hm = new Map(); laneZ = z; fn(); hm = h0; laneZ = 0; },
+    // a lane of n dominoes from the front of the stand to the back, each a little taller, with a can on top
+    dominoes: (x, n) => { for (let i = 0; i < n; i++) { const z = 1.75 - i * .72, h = 1.15 + i * .3; pieces.push({ k: 'domino', x, z, y: TOP + h / 2 + .002, w: .9, h, d: .2 }, { k: 'can', x, z: z - .02, y: TOP + h + CAN_H / 2 + .004, w: CAN_R * 2, h: CAN_H, d: CAN_R * 2 }); } }
+  };
+  if (L.build) L.build(B);
+  return { pieces, queue: parseQueue(L.q), stand: L.stand || 3, depth: L.depth || 1.9, pinata: L.pinata || 0, par: L.par || 2, goal: L.goal || '' };
+}
+
+/* =====================================================================================
+   Sound: a small WebAudio synth, no files. Respects the hub sound setting.
+   ===================================================================================== */
+const Snd = {
+  ac: null, last: {}, bus: null,
+  init() { if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume(); return; } try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); this.bus = this.ac.createDynamicsCompressor(); this.bus.connect(this.ac.destination); } catch (e) { this.ac = null; } },
+  ok(key, gap) { const n = performance.now(); if (n - (this.last[key] || 0) < (gap || 0)) return false; this.last[key] = n; return !!this.ac && !(window.NA && NA.settings && NA.settings.sound === false); },
+  tone(f, d, type, vol, to, delay) {
+    const a = this.ac, t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+    g.gain.setValueAtTime(vol || .08, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(this.bus); o.start(t); o.stop(t + d + .02);
+  },
+  noise(d, vol, f0, type, delay) {
+    const a = this.ac, n = Math.floor(a.sampleRate * d), buf = a.createBuffer(1, n, a.sampleRate), c = buf.getChannelData(0), t = a.currentTime + (delay || 0);
+    for (let i = 0; i < n; i++) c[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+    const src = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter(); f.type = type || 'highpass'; f.frequency.value = f0 || 400; g.gain.value = vol || .1;
+    src.buffer = buf; src.connect(f).connect(g).connect(this.bus); src.start(t);
+  },
+  fire(k) { if (!this.ok('fire', 60)) return; const lo = k === 'cannon'; this.tone(lo ? 120 : 170, .28, 'sine', .3, 38); this.noise(.22, .22, 260, 'lowpass'); this.noise(.06, .1, 2000); },
+  hit(k, v) {
+    if (!this.ok('hit' + k, 50)) return; const vol = Math.min(1, v / 10);
+    if (k === 'ball') { this.tone(200, .14, 'sine', .16 * vol + .05, 110); this.noise(.08, .08 * vol, 900, 'lowpass'); }
+    else if (k === 'cannon') { this.tone(90, .22, 'triangle', .22 * vol + .05, 45); this.noise(.12, .12 * vol, 600, 'lowpass'); }
+    else { this.noise(.16, .16 * vol + .03, 1400, 'lowpass'); this.tone(140, .08, 'triangle', .08 * vol, 80); }
+  },
+  thunk(v) { if (!this.ok('thunk', 45)) return; this.tone(110 + Math.random() * 50, .1, 'triangle', Math.min(.16, .03 + v * .012), 60); this.noise(.05, Math.min(.06, v * .006), 900, 'lowpass'); },
+  can() { if (!this.ok('can', 60)) return; const f = 1050 + Math.random() * 300; this.tone(f, .34, 'triangle', .08, f * .75); this.tone(f * 1.52, .2, 'sine', .035, f * 1.3); },
+  crunch() { if (!this.ok('crunch', 40)) return; this.noise(.25, .2, 2200, 'lowpass'); this.noise(.08, .08, 3000); },
+  paper(v) { if (!this.ok('paper', 50)) return; this.noise(.14, .16, 1800, 'bandpass'); this.tone(200, .1, 'triangle', .1, 120); },
+  burst() { if (!this.ok('burst', 0)) return; this.noise(.4, .3, 1200, 'lowpass'); [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, .22, 'triangle', .08, 0, .05 + i * .07)); },
+  coin() { if (!this.ok('coin', 30)) return; const f = 1500 + Math.random() * 200; this.tone(f, .09, 'square', .025, 0); this.tone(f * 1.5, .16, 'sine', .04, 0, .05); },
+  win() { if (!this.ok('win', 0)) return; [523, 659, 784, 1047].forEach((f, i) => this.tone(f, .2, 'triangle', .09, 0, i * .09)); },
+  fail() { if (!this.ok('fail', 0)) return; [392, 330, 262].forEach((f, i) => this.tone(f, .24, 'triangle', .08, 0, i * .13)); }
+};
+addEventListener('pointerdown', () => Snd.init(), { passive: true });
+
+/* =====================================================================================
+   Renderer, camera, light
+   ===================================================================================== */
+const host = $('board'), renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.domElement.id = 'cv'; host.querySelector('canvas').replaceWith(renderer.domElement);
+host.style.background = '#cfe3ff url(smash-fest/bg-fiesta.webp) center bottom / cover no-repeat';
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .1, 200);
+scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x9a8cc8, 1.5));
+const sun = new THREE.DirectionalLight(0xfff2dd, 2.2); sun.position.set(-6, 12, 9); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 11, bottom: -3, near: 1, far: 40 }); sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0008; scene.add(sun);
+const shadowGround = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: .22 })); shadowGround.rotation.x = -Math.PI / 2; shadowGround.receiveShadow = true; scene.add(shadowGround);
+let halfW = 3.6, lookY = CAM.ly, boardW = 1, boardH = 1;
+function resize() {
+  const r = host.getBoundingClientRect(); boardW = r.width; boardH = r.height; renderer.setSize(r.width, r.height, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
+  const aspect = r.width / r.height; camera.aspect = aspect;
+  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(halfW / CAM.z / aspect)); camera.updateProjectionMatrix();
+  placeCamera(0, 0, 0); placeCannon();
+}
+function placeCamera(dz, dy, rx) { camera.position.set(CAM.x + rx, CAM.y + dy, CAM.z + dz); camera.lookAt(0, lookY + dy * .6, 0); camera.updateMatrixWorld(); }
+addEventListener('resize', resize);
+
+/* ---------- textures and materials ---------- */
+const TL = new THREE.TextureLoader(), TEX = {};
+const tex = n => { if (TEX[n]) return TEX[n]; const t = TL.load('smash-fest/' + n + '.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (TEX[n] = t); };
+const M = {
+  ice: new THREE.MeshStandardMaterial({ map: tex('ice'), roughness: .2, metalness: 0, color: 0xffffff, emissive: 0x2a8fd0, emissiveIntensity: .35 }),
+  crate: new THREE.MeshStandardMaterial({ map: tex('crate'), roughness: .7 }),
+  stone: new THREE.MeshStandardMaterial({ map: tex('stone'), roughness: .9, color: 0x9aa2bd }),
+  plank: new THREE.MeshStandardMaterial({ map: tex('plank'), roughness: .7 }),
+  canSide: new THREE.MeshStandardMaterial({ map: tex('can'), roughness: .3, metalness: 0, emissive: 0x223355, emissiveIntensity: .15 }),
+  canTop: new THREE.MeshStandardMaterial({ color: 0xe8edf5, roughness: .25, metalness: .15 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0xe07a26, roughness: .6 }), gold: new THREE.MeshStandardMaterial({ color: 0xffc23a, roughness: .35, metalness: .5 }),
+  rope: new THREE.MeshStandardMaterial({ color: 0xc89a5a, roughness: .9 })
+};
+M.canSide.map.repeat.set(1.6, 1); M.canSide.map.wrapS = THREE.RepeatWrapping;
+tex('plank').wrapS = tex('plank').wrapT = THREE.RepeatWrapping;
+const GEO = { box: new THREE.BoxGeometry(S, S, S), can: new THREE.CylinderGeometry(CAN_R, CAN_R, CAN_H, 24) };
+// planks tile their texture by size instead of stretching it
+function plankGeo(w, h, d) {
+  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * dims[f][0] / 1.6, uv.getY(k) * dims[f][1] / 1.6 + .02); }
+  return g;
+}
+const spriteMat = (n, o) => new THREE.SpriteMaterial(Object.assign({ map: tex(n), transparent: true, depthWrite: false }, o || {}));
+
+/* =====================================================================================
+   The cannon: the painted cannon is a camera-facing card in the scene, so the ball really
+   leaves its muzzle. It turns toward the aim, kicks back when it fires and springs home.
+   ===================================================================================== */
+let CZ = 6.2; const ray = new THREE.Raycaster(); // CZ: depth of the cannon card
+const cannon = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex('cannon'), transparent: true, depthWrite: false, depthTest: false }));
+cannon.renderOrder = 10; const cannonPivot = new THREE.Group(); cannonPivot.add(cannon); scene.add(cannonPivot);
+const CAN_K = { yaw: 0, yawT: 0, kick: 0, kickV: 0, size: 1, squash: 0 };
+function placeCannon() {
+  // the card stands where the bottom edge of the screen meets the snow, so the muzzle is always above ground;
+  // it covers about 56% of the board width and its pivot sits just under the bottom edge
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  ray.setFromCamera({ x: 0, y: -1 }, camera); ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.15), a);
+  CZ = clamp(a.z || 6.2, 4.6, 8.6);
+  const pl = new THREE.Plane(new THREE.Vector3(0, 0, 1), -CZ); ray.ray.intersectPlane(pl, a); ray.setFromCamera({ x: 1, y: -1 }, camera); ray.ray.intersectPlane(pl, b);
+  CAN_K.size = (b.x - a.x) * 2 * .56;
+  cannon.scale.set(CAN_K.size, CAN_K.size, 1); cannon.position.set(0, CAN_K.size * .5, 0);
+  cannonPivot.quaternion.copy(camera.quaternion);
+  cannonPivot.position.copy(a).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), -CAN_K.size * .4);
+}
+function muzzle(out) { // world point at the mouth of the barrel
+  const local = new THREE.Vector3(0, CAN_K.size * .92 + CAN_K.kick, 0);
+  local.applyAxisAngle(new THREE.Vector3(0, 0, 1), CAN_K.yaw); return out.copy(local).applyQuaternion(cannonPivot.quaternion).add(cannonPivot.position);
+}
+
+/* =====================================================================================
+   Effects: sprite particles (smoke, flash, shards, confetti, coins) and screen juice
+   ===================================================================================== */
+const fx = [], fxGroup = new THREE.Group(); scene.add(fxGroup);
+function spawn(img, p, o) {
+  o = o || {}; const m = spriteMat(img, { opacity: o.op == null ? 1 : o.op, depthTest: o.depthTest !== false, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending });
+  const s = new THREE.Sprite(m); s.position.copy(p); s.renderOrder = o.order || 5; fxGroup.add(s);
+  const f = { s, v: o.v ? o.v.clone() : new THREE.Vector3(), g: o.g || 0, life: 0, max: o.life || .5, s0: o.s0 || .5, s1: o.s1 == null ? (o.s0 || .5) : o.s1, rot: o.rot == null ? rand(0, 6.28) : o.rot, rv: o.rv || 0, drag: o.drag || 0, bounce: o.bounce, ar: o.ar || 1, fadeAt: o.fadeAt == null ? .5 : o.fadeAt, op: o.op == null ? 1 : o.op, onEnd: o.onEnd, spinX: o.spinX };
+  fx.push(f); return f;
+}
+function updateFx(dt) {
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i]; f.life += dt; const k = f.life / f.max;
+    if (k >= 1) { fxGroup.remove(f.s); f.s.material.dispose(); fx.splice(i, 1); if (f.onEnd) f.onEnd(f); continue; }
+    f.v.y -= f.g * dt; if (f.drag) f.v.multiplyScalar(Math.max(0, 1 - f.drag * dt)); f.s.position.addScaledVector(f.v, dt);
+    if (f.bounce != null && f.s.position.y < f.bounce) { f.s.position.y = f.bounce; f.v.y = Math.abs(f.v.y) * .35; f.v.x *= .6; f.v.z *= .6; f.rv *= .5; }
+    f.rot += f.rv * dt; f.s.material.rotation = f.rot;
+    const sc = f.s0 + (f.s1 - f.s0) * Math.sqrt(k), wx = f.spinX ? Math.abs(Math.cos(f.life * f.spinX)) * .85 + .15 : 1;
+    f.s.scale.set(sc * f.ar * wx, sc, 1);
+    f.s.material.opacity = f.op * (k < f.fadeAt ? 1 : 1 - (k - f.fadeAt) / (1 - f.fadeAt));
+  }
+}
+const juice = { shake: 0, kick: 0, kickV: 0, freeze: 0, slow: 1, slowT: 0 };
+function shake(a) { juice.shake = Math.max(juice.shake, calmMotion() ? a * .3 : a); }
+function hitStop(s) { juice.freeze = Math.max(juice.freeze, s); }
+function slowMo(f, s) { juice.slow = f; juice.slowT = s; }
+function callout(t) { GUI.announce({ title: t, ms: 1100, now: true }); }
+const DEBRIS = { ice: 'shard-ice', wood: 'shard-wood', stone: 'puff2', can: 'twinkle' };
+function debris(p, mat, n, power, dir) {
+  const img = DEBRIS[mat] || 'puff2';
+  for (let i = 0; i < n; i++) {
+    const v = new THREE.Vector3(rand(-1, 1), rand(.4, 1.3), rand(-.3, 1)).normalize().multiplyScalar(power * rand(.4, 1)); if (dir) v.addScaledVector(dir, power * .25);
+    spawn(img, p.clone().add(new THREE.Vector3(rand(-.2, .2), rand(-.2, .2), rand(0, .2))), { v, g: G, life: rand(.5, .9), s0: img === 'twinkle' ? .45 : rand(.16, .3), s1: img === 'puff2' ? .6 : undefined, rv: rand(-12, 12), drag: .4, bounce: .08, fadeAt: .6 });
+  }
+}
+function puffAt(p, s, n, img) { for (let i = 0; i < (n || 1); i++) spawn(img || 'puff', p.clone().add(new THREE.Vector3(rand(-.15, .15), rand(-.1, .1), 0)), { v: new THREE.Vector3(rand(-.6, .6), rand(.2, .9), 0), life: rand(.3, .45), s0: s * .5, s1: s * rand(1, 1.3), drag: 2, op: .9, fadeAt: .25 }); }
+
+/* =====================================================================================
+   Physics world
+   ===================================================================================== */
+let world, items = [], balls = [], level = 1, queue = [], shotsMax = 0, used = 0, PAR = 2, score = 0, state = 'menu', endT = 0, standHalf = 2, simTime = 0, lastFire = -9, aiming = false, aimT = null, pin = null, coinsGot = 0, coinsFlying = 0, introOpen = false;
+const MAT = {}, BMAT = {};
+const sceneItems = new THREE.Group(); scene.add(sceneItems);
+const TUNE = { k: 5e7, d: 3, it: 20, lin: .03, ang: .15, sleepV: .12, sleepT: .3 };
+function makeWorld() {
+  const T = Object.assign({}, TUNE, window.__SFtune || {}); if (T.balls) for (const k in T.balls) Object.assign(BALLS[k], T.balls[k]); if (T.ph) for (const k in T.ph) Object.assign(PH[k], T.ph[k]);
+  G = T.g || 28; GB = T.gb || 21; CAN_M = T.canM || .25; TUNE.cur = T;
+  world = new CANNON.World({ gravity: new CANNON.Vec3(0, -G, 0) });
+  world.allowSleep = true; world.broadphase = new CANNON.SAPBroadphase(world); world.broadphase.autoDetectAxis();
+  world.solver.iterations = T.it; world.solver.tolerance = 1e-7; world.quatNormalizeFast = false; world.quatNormalizeSkip = 0;
+  world.defaultContactMaterial.contactEquationStiffness = T.k; world.defaultContactMaterial.contactEquationRelaxation = 3;
+  ['ice', 'wood', 'stone', 'can', 'stand', 'ground'].forEach(k => MAT[k] = new CANNON.Material(k));
+  Object.keys(BALLS).concat(['chunk', 'pinata']).forEach(k => BMAT[k] = new CANNON.Material('b_' + k));
+  const props = k => PH[k] || (k === 'chunk' ? CHUNK : k === 'pinata' ? { f: .6, e: .1 } : BALLS[k]);
+  const all = Object.keys(MAT).map(k => [MAT[k], PH[k]]).concat(Object.keys(BMAT).map(k => [BMAT[k], props(k.replace('b_', ''))]));
+  for (let i = 0; i < all.length; i++) for (let j = i; j < all.length; j++) {
+    const [a, pa] = all[i], [b, pb] = all[j];
+    world.addContactMaterial(new CANNON.ContactMaterial(a, b, { friction: Math.sqrt(pa.f * pb.f), restitution: Math.max(pa.e, pb.e),
+      contactEquationStiffness: T.k, contactEquationRelaxation: T.d, frictionEquationStiffness: T.k, frictionEquationRelaxation: T.d }));
+  }
+  if (T.coulomb !== false) { const solve = world.solver.solve.bind(world.solver); world.solver.solve = (dt, w) => { coulomb(w, dt); return solve(dt, w); }; }
+  const ground = new CANNON.Body({ mass: 0, material: MAT.ground, shape: new CANNON.Plane() }); ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0); ground.isGround = true; world.addBody(ground);
+}
+
+/* cannon-es caps friction per step at mu*g*m as an IMPULSE, not scaled by the step, so at 240 Hz every contact is
+   ~240x too sticky: a stand soaks up a ball's momentum and hit blocks stop dead. coulomb() bounds each friction pair by
+   mu times the normal impulse that contact really carries: last step's for a resting stack (so a block under a tower
+   holds), or what this step's closing speed needs for an impact. */
+const NPREV = new Map(), NCNT = new Map(), _n = new CANNON.Vec3(), _va = new CANNON.Vec3(), _vb = new CANNON.Vec3(), _w = new CANNON.Vec3();
+const pairKey = (a, b) => a.id < b.id ? a.id * 100003 + b.id : b.id * 100003 + a.id;
+function velAt(b, r, out) { b.angularVelocity.cross(r, _w); return out.copy(b.velocity).vadd(_w, out); }
+function coulomb(w, dt) {
+  const fe = w.frictionEquations, g = w.gravity.length(); NCNT.clear();
+  for (const c of w.contacts) { const k = pairKey(c.bi, c.bj); NCNT.set(k, (NCNT.get(k) || 0) + 1); }
+  for (let k = 0; k + 1 < fe.length; k += 2) {
+    const e1 = fe[k], e2 = fe[k + 1], bi = e1.bi, bj = e1.bj, im = bi.invMass + bj.invMass; if (!im) continue;
+    const mred = 1 / im, mu = e1.maxForce / (g * mred); if (!(mu > 0)) continue;
+    e1.t.cross(e2.t, _n); velAt(bi, e1.ri, _va); velAt(bj, e1.rj, _vb); _vb.vsub(_va, _vb);
+    // a face contact has several points; the pair's normal impulse is shared between them
+    const key = pairKey(bi, bj), est = mred * (Math.abs(_vb.dot(_n)) + g * dt), lim = mu * Math.max(est, NPREV.get(key) || 0) / (NCNT.get(key) || 1); e1.maxForce = e2.maxForce = lim; e1.minForce = e2.minForce = -lim;
+  }
+}
+function recordNormals(w) { NPREV.clear(); for (const c of w.contacts) { const k = pairKey(c.bi, c.bj); NPREV.set(k, (NPREV.get(k) || 0) + Math.max(0, c.multiplier * STEP)); } }
+
+function pedestalMesh(w) {
+  const g = new THREE.Group();
+  const top = new THREE.Mesh(new THREE.BoxGeometry(w, .22, DEPTH), M.wood); top.position.y = TOP - .11; top.castShadow = top.receiveShadow = true;
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(w + .1, .06, DEPTH + .06), M.gold); trim.position.y = TOP - .24;
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(.36, .48, TOP - .3, 18), M.wood); leg.position.y = (TOP - .3) / 2; leg.castShadow = true;
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(.85, .95, .16, 22), M.wood); foot.position.y = .08; foot.castShadow = foot.receiveShadow = true;
+  g.add(top, trim, leg, foot);
+  if (w > 4.4) [-1, 1].forEach(s => { const l2 = leg.clone(), f2 = foot.clone(); l2.position.x = f2.position.x = s * (w / 2 - .7); g.add(l2, f2); });
+  return g;
+}
+
+function addItem(p) {
+  const K = KIND[p.k] || { mat: 'wood', look: 'plank' }; let body, mesh;
+  if (K.can) {
+    body = new CANNON.Body({ mass: CAN_M, material: MAT.can, shape: new CANNON.Cylinder(CAN_R, CAN_R, CAN_H, 14) });
+    mesh = new THREE.Mesh(GEO.can, [M.canSide, M.canTop, M.canTop]);
+  } else {
+    const mass = PH[K.mat].density * p.w * p.h * p.d;
+    body = new CANNON.Body({ mass, material: MAT[K.mat], shape: new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2)) });
+    mesh = new THREE.Mesh(K.look === 'plank' ? plankGeo(p.w, p.h, p.d) : p.k === 'domino' ? new THREE.BoxGeometry(p.w, p.h, p.d) : GEO.box, M[K.look]);
+  }
+  const T = TUNE.cur; body.linearDamping = T.lin; body.angularDamping = T.ang; body.sleepSpeedLimit = T.sleepV; body.sleepTimeLimit = T.sleepT;
+  body.position.set(p.x, p.y, p.z || 0); world.addBody(body); body.sleep(); // stacks rest perfectly still until something touches them
+  mesh.castShadow = mesh.receiveShadow = true; sceneItems.add(mesh);
+  const it = { t: K.can ? 'can' : p.k, mat: K.mat, body, mesh, cleared: false, rest: 0, fade: 0, hitT: 0, rad: .5 * Math.hypot(p.w, p.h, p.d) };
+  body.item = it;
+  body.addEventListener('collide', e => {
+    const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (v < 2.2 || simTime - it.hitT < .12) return; it.hitT = simTime;
+    if (it.t === 'can') Snd.can(); else Snd.thunk(v);
+    if (v > 4 && fx.length < 140) { const q = e.contact.bi === body ? e.contact.ri : e.contact.rj; pendingFx.push(() => debris(new THREE.Vector3().copy(body.position).add(q), it.mat === 'can' ? 'can' : it.mat, 2, Math.min(5, v * .5))); }
+    if (e.body.isGround && v > 3) pendingFx.push(() => puffAt(new THREE.Vector3(body.position.x, .15, body.position.z), .9, 1, 'puff2'));
+  });
+  items.push(it); return it;
+}
+const pendingFx = []; let gen = 0;
+
+function build(n) {
+  level = n; gen++; coinsFlying = 0; score = 0; endT = 0; balls.forEach(b => b.dead = true); balls = []; items = []; simTime = 0; lastFire = -9; coinsGot = 0; pin = null;
+  while (sceneItems.children.length) sceneItems.remove(sceneItems.children[0]);
+  fx.forEach(f => { fxGroup.remove(f.s); f.s.material.dispose(); }); fx.length = 0; pendingFx.length = 0;
+  NPREV.clear(); makeWorld();
+  const P = plan(n); queue = P.queue.slice(); shotsMax = queue.length; DEPTH = P.depth; used = 0; PAR = P.par; $('goalT').textContent = P.pinata ? 'Smash the piñata!' : P.goal;
+  if (P.pinata) { buildPinata(P.pinata, n); halfW = 4.8; lookY = CAM.ly + .3; }
+  else {
+    const w = P.stand + .6; standHalf = w / 2;
+    world.addBody(new CANNON.Body({ mass: 0, material: MAT.stand, position: new CANNON.Vec3(0, TOP - .11, 0), shape: new CANNON.Box(new CANNON.Vec3(w / 2, .11, DEPTH / 2)) }));
+    world.addBody(new CANNON.Body({ mass: 0, material: MAT.stand, position: new CANNON.Vec3(0, (TOP - .3) / 2, 0), shape: new CANNON.Cylinder(.36, .48, TOP - .3, 12) }));
+    sceneItems.add(pedestalMesh(w));
+    P.pieces.forEach(addItem);
+    const topY = P.pieces.reduce((m, p) => Math.max(m, p.y + p.h / 2), TOP);
+    halfW = Math.max(3.9, standHalf * 1.5 + 1.1); // leave air around the stand so it reads as a target down range, not in your face
+    lookY = CAM.ly + Math.max(0, topY - 5.4) * .45;
+  }
+  $('lvl').classList.toggle('bonus', !!P.pinata);
+  $('hudL').innerHTML = P.pinata ? '<img src="smash-fest/coin.webp" alt=""><b id="left">0</b>' : '<img src="smash-fest/can.webp" alt=""><b id="left">0</b>';
+  resize(); hud(); sync(1);
+}
+const alive = () => items.filter(i => i.t === 'can' && !i.cleared).length;
+function rack() {
+  const t = queue[0]; $('rackNow').src = 'smash-fest/' + (t ? BALLS[t].img : 'ball-fiesta') + '.webp'; $('rackNow').style.opacity = t ? 1 : .35;
+  $('rackNext').innerHTML = queue.slice(1, 4).map(k => '<img class="nx" src="smash-fest/' + BALLS[k].img + '.webp" alt="">').join('');
+  const r = $('rack'); r.classList.remove('load'); void r.offsetWidth; r.classList.add('load');
+}
+const starsFor = u => u <= PAR ? 3 : u <= PAR + 1 ? 2 : 1;
+function pace() { // the stars a clear would still earn, and within how many shots
+  const s = starsFor(used + 1), lim = s === 3 ? PAR : s === 2 ? PAR + 1 : 0, g = $('goal');
+  $('goalS').textContent = pin ? 'Lead your shot! Hits drop coins' : '★'.repeat(s) + '☆'.repeat(3 - s) + (lim ? '  clear in ' + lim + (lim > 1 ? ' shots' : ' shot') : '');
+  g.classList.remove('drop'); void g.offsetWidth; g.classList.add('drop');
+}
+function hud() { pace(); $('lvl').textContent = pin ? 'PIÑATA PARTY' : 'LEVEL ' + level; $('balls').textContent = queue.length; $('left').textContent = pin ? coinsGot : alive(); rack(); }
+function bumpHud() { const e = $('left'); e.textContent = pin ? coinsGot : alive(); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+
+/* =====================================================================================
+   Aiming: drag anywhere, the target follows the finger and a dotted arc shows the flight.
+   Let go to fire. The ball flies the drawn arc in about 0.6 s and lands where you aimed.
+   ===================================================================================== */
+const aimPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -.2), pinPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+function targetFrom(cx, cy) {
+  const r = renderer.domElement.getBoundingClientRect(), ndc = { x: (cx - r.left) / r.width * 2 - 1, y: -(cy - r.top) / r.height * 2 + 1 };
+  ray.setFromCamera(ndc, camera);
+  // the piñata moves, so shots go to the depth it swings at: aim ahead of it and the ball arrives there
+  if (pin) { const q = ray.ray.intersectPlane(pinPlane, new THREE.Vector3()); if (!q) return null; q.x = clamp(q.x, -6, 6); q.y = clamp(q.y, .3, 10); return q; }
+  const meshes = items.filter(i => !i.cleared).map(i => i.mesh), hit = ray.intersectObjects(meshes, false)[0];
+  const p = hit ? hit.point.clone() : (ray.ray.intersectPlane(aimPlane, new THREE.Vector3()) || null);
+  if (!p) return null; p.x = clamp(p.x, -6, 6); p.y = clamp(p.y, .3, 10); return p;
+}
+function launch(T, kind) { // start point and velocity of the arc through T
+  const P = muzzle(new THREE.Vector3()); P.z -= .5; P.y = Math.max(P.y, (kind ? BALLS[kind].r : .5) + .12);
+  const dist = P.distanceTo(T), t = FLIGHT * (kind ? BALLS[kind].fly || 1 : 1) * clamp(.8 + dist / 40, .85, 1.12);
+  const v = T.clone().sub(P).divideScalar(t); v.y += .5 * GB * t; return { P, v, t };
+}
+// dotted preview: small white beads with a plum rim, marching toward the target
+const dots = new THREE.Group(); scene.add(dots); const DOTS = 15;
+const dotGeo = new THREE.SphereGeometry(.07, 10, 8), dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false }), dotRim = new THREE.MeshBasicMaterial({ color: 0x2a0e3f, side: THREE.BackSide, transparent: true, depthTest: false });
+for (let i = 0; i < DOTS; i++) { const g = new THREE.Group(), a = new THREE.Mesh(dotGeo, dotMat), b = new THREE.Mesh(dotGeo, dotRim); b.scale.setScalar(1.45); g.add(b, a); g.renderOrder = 20; a.renderOrder = 21; b.renderOrder = 20; dots.add(g); }
+const reticle = new THREE.Group(); { const r1 = new THREE.Mesh(new THREE.RingGeometry(.22, .32, 32), new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, depthTest: false })), r0 = new THREE.Mesh(new THREE.RingGeometry(.18, .36, 32), new THREE.MeshBasicMaterial({ color: 0x2a0e3f, transparent: true, depthTest: false, opacity: .8 })); r0.renderOrder = 20; r1.renderOrder = 21; reticle.add(r0, r1); scene.add(reticle); }
+dots.visible = reticle.visible = false;
+function drawAim(now) {
+  const show = aiming && aimT && queue.length && state === 'play'; dots.visible = reticle.visible = !!show; if (!show) return;
+  const { P, v, t } = launch(aimT, queue[0]), ph = (now * .0018) % 1;
+  dots.children.forEach((d, i) => { const k = (i + ph) / DOTS, tt = .07 * t + k * t * .93, s = 1 - k * .35; d.position.set(P.x + v.x * tt, P.y + v.y * tt - .5 * GB * tt * tt, P.z + v.z * tt); d.scale.setScalar(s * (1 + .25 * (d.position.distanceTo(camera.position) / 8))); });
+  reticle.position.copy(aimT); reticle.quaternion.copy(camera.quaternion); reticle.scale.setScalar(1 + .08 * Math.sin(now * .012));
+}
+function cannonYawFor(T) {
+  if (!T) return 0; const a = T.clone().project(camera), b = cannonPivot.position.clone().project(camera);
+  return clamp(-Math.atan2((a.x - b.x) * camera.aspect, a.y - b.y), -.55, .55);
+}
+
+/* =====================================================================================
+   Balls
+   ===================================================================================== */
+function ballSprite(def) {
+  const m = spriteMat(def.img, { depthWrite: false }), s = new THREE.Sprite(m); s.renderOrder = 6;
+  const iw = def.iw || 1, ih = def.ih || 1;
+  s.center.set(.5, ih > iw ? (iw / 2) / ih : .5); s.scale.set(def.r * 2.04, def.r * 2.04 * ih / iw, 1);
+  const sh = new THREE.Mesh(new THREE.SphereGeometry(def.r, 12, 8), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); sh.castShadow = true;
+  sceneItems.add(s, sh); return { s, sh };
+}
+function addBall(kind, def, P, v, extra) {
+  const body = new CANNON.Body({ mass: def.mass, material: BMAT[kind] || BMAT.chunk, shape: new CANNON.Sphere(def.r), linearDamping: .0, angularDamping: .1 });
+  body.allowSleep = false; body.position.copy(P); body.velocity.copy(v); body.isBall = true; world.addBody(body);
+  const { s, sh } = ballSprite(def);
+  const b = Object.assign({ kind, def, body, s, sh, born: simTime, hits: 0, firstHit: null, rot: 0, lastV: new CANNON.Vec3().copy(v), trailT: 0, prevP: new THREE.Vector3().copy(P), squash: 0 }, extra || {});
+  body.addEventListener('collide', e => { if (b.dead) return; const sp = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (sp < 1) return; b.hits++;
+    if (!b.firstHit && e.body.isGround && simTime - b.born < .15) return;
+    if (!b.firstHit) { const n = new THREE.Vector3().copy(e.contact.ni); if (e.contact.bi !== body) n.negate(); /* n points out of the ball into what it hit */ b.firstHit = { other: e.body, speed: sp, n, at: simTime }; } else b.hitOther = { other: e.body, speed: sp }; });
+  balls.push(b); return b;
+}
+function fire(T) {
+  if (state !== 'play' || !queue.length || !T || simTime - lastFire < .32) return false;
+  const kind = queue.shift(), def = BALLS[kind]; lastFire = simTime; used++; hud();
+  CAN_K.yawT = cannonYawFor(T); CAN_K.yaw = CAN_K.yawT;
+  const { P, v, t } = launch(T, kind);
+  const b = addBall(kind, def, P, v, { flight: t, target: T.clone() });
+  // recoil, muzzle puff, camera kick
+  CAN_K.kickV = -(def.mass >= 3 ? 3.6 : 2.6); CAN_K.squash = 1; juice.kickV = -(def.mass >= 3 ? 2.2 : 1.5); shake(.05);
+  const mz = muzzle(new THREE.Vector3()); mz.z += .05;
+  spawn('flash', mz, { life: .12, s0: .7, s1: 1.1, add: true, order: 12, depthTest: false, fadeAt: .3 });
+  const fwd = v.clone().normalize();
+  for (let i = 0; i < 6; i++) spawn(i % 2 ? 'puff' : 'puff2', mz.clone().add(new THREE.Vector3(rand(-.12, .12), rand(-.05, .12), -.1)), { v: fwd.clone().multiplyScalar(rand(.8, 2)).add(new THREE.Vector3(rand(-1.4, 1.4), rand(-.2, .9), 0)), life: rand(.22, .38), s0: .22, s1: rand(.55, .8), drag: 7, op: .85, fadeAt: .1, order: 11, depthTest: false });
+  NA_haptic('medium'); Snd.fire(kind); return true;
+}
+function shatter(b, at) {
+  // the snowball splats: the part of its speed along the surface carries on, the part into the surface
+  // sprays out sideways along it, so the chunks keep flying and hit the pieces next to the one it struck
+  const p = b.body.position, v0 = new THREE.Vector3(b.lastV.x, b.lastV.y, b.lastV.z); b.dead = true; Snd.crunch(); NA_haptic('medium'); hitStop(.06); shake(.12);
+  const n = at && at.n ? at.n.clone().normalize().negate() : v0.clone().normalize().negate(); // n: out of the struck surface, toward the ball
+  const vn = n.clone().multiplyScalar(v0.dot(n)), vt = v0.clone().sub(vn), into = vn.length();
+  const e1 = new THREE.Vector3().crossVectors(n, new THREE.Vector3(0, 1, 0)); if (e1.lengthSq() < .01) e1.set(1, 0, 0); e1.normalize();
+  const e2 = new THREE.Vector3().crossVectors(e1, n).normalize(); if (e2.y < 0) e2.negate();
+  // the struck piece takes the snowball's push (the ball is removed in the step it lands, so hand the momentum over)
+  const hit = at && at.other; if (hit && hit.mass > 0) { hit.wakeUp(); const J = n.clone().multiplyScalar(-Math.min(into * b.def.mass * .08, hit.mass * 1.5)); hit.applyImpulse(new CANNON.Vec3(J.x, J.y, J.z), new CANNON.Vec3(p.x - n.x * b.def.r, p.y - n.y * b.def.r, p.z - n.z * b.def.r)); }
+  const N = 8;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2 + rand(-.25, .25), side = Math.cos(a) * 1.3, lift = Math.sin(a) * .22 - .04;
+    const d = e1.clone().multiplyScalar(side).addScaledVector(e2, lift).normalize();
+    const V = vt.clone().multiplyScalar(.85).addScaledVector(d, Math.max(6, into) * rand(.85, 1.1)).addScaledVector(n, into * rand(.05, .15)).addScaledVector(v0, .1);
+    const P = new THREE.Vector3(p.x, p.y, p.z).addScaledVector(d, .14);
+    const c = addBall('chunk', Object.assign({ img: 'chunk' + (1 + i % 3) }, CHUNK), P, new CANNON.Vec3(V.x, V.y, V.z));
+    c.chunk = true; c.root = b; c.rv = rand(-14, 14);
+  }
+  for (let i = 0; i < 4; i++) spawn('puff', new THREE.Vector3(p.x, p.y, p.z + .2), { v: e1.clone().multiplyScalar(rand(-4, 4)).add(new THREE.Vector3(0, rand(0, 1.5), rand(0, 1))), life: rand(.22, .32), s0: .35, s1: .9, drag: 5, op: .9, fadeAt: .1 });
+  for (let i = 0; i < 8; i++) spawn('twinkle', new THREE.Vector3(p.x, p.y, p.z), { v: new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-1, 2)), g: 6, life: .5, s0: .3, s1: .1, rv: 4 });
+}
+function impact(b) { // first contact of a whole ball: hit-stop, debris, sound, shake
+  const h = b.firstHit, other = h.other, it = other.item, heavy = b.def.mass >= 3, p = new THREE.Vector3().copy(b.body.position);
+  if (b.chunk) { if (it && h.speed > 3) debris(p, it.mat === 'can' ? 'can' : it.mat, 1, 3); return; }
+  Snd.hit(b.kind, h.speed);
+  if (other.pinata) return;
+  if (it || other.mass === 0) {
+    const big = h.speed > 5 && (it || heavy);
+    if (big) { hitStop(heavy ? .085 : .055); shake(heavy ? .22 : .12); NA_haptic(heavy ? 'heavy' : 'light'); }
+    if (it) debris(p.clone().addScaledVector(h.n, b.def.r * .8), it.mat === 'can' ? 'can' : it.mat, heavy ? 7 : 4, Math.min(6, h.speed * .45), new THREE.Vector3(0, 0, -1));
+    if (h.speed > 4) puffAt(p, heavy ? .8 : .55, 1, 'puff2');
+    b.squash = 1;
+  }
+}
+
+/* =====================================================================================
+   Piñata bonus level: it swings on its rope; every hit knocks coins loose, and when it
+   cracks open gold coins rain down and fly into the counter.
+   ===================================================================================== */
+const PIN_W = 2.5, PIN_H = PIN_W * 512 / 449, ANCHOR = new CANNON.Vec3(-.36, 7.7, 0), ROPE = 3.9;
+// the gold ring on its back, as a fraction of the picture (from the left, from the bottom): the rope is tied here and it swings around it
+const RING_U = .354, RING_V = .617, RING_UP = .45, MID_X = (.5 - RING_U) * PIN_W; // RING_UP: ring height above the body's centre; MID_X: the donkey's middle is right of the ring
+const pinMid = () => { const b = pin.body, a = Math.atan2(b.position.x - ANCHOR.x, ANCHOR.y - b.position.y); return new THREE.Vector3(b.position.x + Math.cos(a) * MID_X, b.position.y + Math.sin(a) * MID_X, b.position.z); };
+let softTex = null;
+function softShadow(w, d, op) { // a soft round shadow lying on the snow
+  if (!softTex) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(58,44,96,1)'); g.addColorStop(.45, 'rgba(58,44,96,.62)'); g.addColorStop(1, 'rgba(58,44,96,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); softTex = new THREE.CanvasTexture(c); softTex.colorSpace = THREE.SRGBColorSpace; }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: softTex, transparent: true, opacity: op, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .02; m.renderOrder = 1; return m;
+}
+// the frame it hangs from, so the rope has something to hold on to
+function gallowsMesh() {
+  const g = new THREE.Group(), X = 3.4, Y = ANCHOR.y + .12;
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(X * 2 + .7, .26, .34), M.wood); beam.position.y = Y;
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(X * 2 + .76, .07, .4), M.gold); trim.position.y = Y - .15;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.13, .045, 8, 18), M.gold); ring.position.set(ANCHOR.x, ANCHOR.y - .1, 0); g.add(beam, trim, ring);
+  [-1, 1].forEach(s => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(.13, .17, Y, 14), M.wood); post.position.set(s * X, Y / 2, 0);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(.2, 14, 10), M.gold); cap.position.set(s * X, Y + .24, 0);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(.5, .58, .16, 20), M.wood); foot.position.set(s * X, .08, 0); const sh = softShadow(1.9, 1.5, .5); sh.position.set(s * X + .12, .015, .05); g.add(sh, post, cap, foot);
+  });
+  return g;
+}
+function buildPinata(hp, n) {
+  const body = new CANNON.Body({ mass: 3, material: BMAT.pinata, shape: new CANNON.Box(new CANNON.Vec3(.85, .6, .5)), linearDamping: .02, angularDamping: .05 });
+  body.shapeOffsets[0].set(MID_X, -.1, 0); body.angularFactor.set(0, 0, 1); body.linearFactor.set(1, 1, 0); body.updateMassProperties(); // it swings side to side only, so what you see is what you hit
+  body.position.set(ANCHOR.x, ANCHOR.y - ROPE, ANCHOR.z); body.allowSleep = false; body.pinata = true; world.addBody(body);
+  const anchor = new CANNON.Body({ mass: 0, position: ANCHOR }); world.addBody(anchor);
+  world.addConstraint(new CANNON.PointToPointConstraint(anchor, new CANNON.Vec3(0, 0, 0), body, new CANNON.Vec3(0, ROPE, 0)));
+  const amp = Math.min(1.9, 1.15 + (n / 5 - 1) * .15); // how far it swings: wider on each party
+  body.velocity.set(amp * Math.sqrt(G / ROPE), 0, 0); body.angularVelocity.set(0, 0, amp * Math.sqrt(G / ROPE) / ROPE); // already swinging when the level starts
+  sceneItems.add(gallowsMesh());
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('pinata'), transparent: true, depthWrite: false })); sprite.scale.set(PIN_W, PIN_H, 1); sprite.center.set(RING_U, RING_V); sprite.renderOrder = 4; sceneItems.add(sprite);
+  tex('pinata-cracked');
+  const shadowBox = softShadow(3, 1.7, .55); sceneItems.add(shadowBox);
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 1, 6), M.rope); rope.renderOrder = 3; sceneItems.add(rope);
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(.085, 12, 10), M.rope); sceneItems.add(knot);
+  pin = { body, sprite, rope, knot, shadowBox, amp, away: false, hp, max: hp, alive: true, flash: 0, wob: 0, hitBy: new Set(), prevP: new THREE.Vector3().copy(body.position) };
+  body.addEventListener('collide', e => {
+    if (!pin.alive || !e.body.isBall) return; const sp = Math.abs(e.contact.getImpactVelocityAlongNormal()), bb = balls.find(x => x.body === e.body);
+    if (sp < 2 || !bb) return; const root = bb.root || bb; if (pin.hitBy.has(root)) return; pin.hitBy.add(root);
+    pendingFx.push(() => hitPinata(bb, sp));
+  });
+}
+function hitPinata(b, sp) {
+  if (!pin || !pin.alive) return; const dmg = b.def.heavy ? 2 : 1;
+  pin.hp -= dmg; pin.flash = 1; pin.wob = 1; Snd.paper(sp); NA_haptic('medium'); hitStop(.07); shake(.14);
+  const p = pinMid();
+  for (let i = 0; i < 6; i++) spawn('confetti', p.clone().add(new THREE.Vector3(rand(-.6, .6), rand(-.4, .4), .5)), { v: new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(0, 2)), g: 5, life: rand(.7, 1.1), s0: .45, s1: .3, rv: rand(-6, 6), drag: 1.5 });
+  dropCoins(p, 3 + dmg, 3.5);
+  if (pin.hp <= Math.ceil(pin.max / 2)) pin.sprite.material.map = tex('pinata-cracked');
+  if (pin.hp <= 0) burstPinata();
+}
+function burstPinata() {
+  const p = pinMid(); pin.alive = false;
+  world.removeBody(pin.body); sceneItems.remove(pin.sprite, pin.shadowBox, pin.knot); world.constraints.slice().forEach(c => world.removeConstraint(c));
+  Snd.burst(); NA_haptic('success'); hitStop(.12); shake(.4); slowMo(.4, .7); callout('FIESTA!');
+  // the piñata breaks into three paper pieces cut from its own art
+  pieces().forEach((tx, i) => { const s = spawn('pinata', p.clone().add(new THREE.Vector3((i - 1) * .6, 0, .2)), { v: new THREE.Vector3((i - 1) * 3.5 + rand(-1, 1), rand(3, 6), rand(0, 1.5)), g: G, life: 1.6, s0: PIN_H * .55, rv: (i - 1) * 5 + rand(-2, 2), fadeAt: .7, ar: PIN_W / PIN_H }); s.s.material.map = tx; });
+  spawn('flash', p, { life: .25, s0: 1.5, s1: 3.5, add: true, order: 12, fadeAt: .3 });
+  for (let i = 0; i < 26; i++) spawn('confetti', p.clone(), { v: new THREE.Vector3(rand(-6, 6), rand(1, 9), rand(-1, 3)), g: 4, life: rand(1.2, 2), s0: .55, s1: .35, rv: rand(-6, 6), drag: 1.2 });
+  for (let i = 0; i < 10; i++) spawn('twinkle', p.clone(), { v: new THREE.Vector3(rand(-5, 5), rand(0, 6), rand(0, 2)), g: 3, life: rand(.6, 1), s0: .5, s1: .1, rv: 3 });
+  dropCoins(p, 14 + pin.max * 4, 7);
+}
+let cutCache = null;
+function pieces() { // head, belly and rump: three polygon cuts of the piñata image
+  if (cutCache) return cutCache; const img = tex('pinata').image; if (!img || !img.width) return [];
+  const W = img.width, H = img.height, polys = [[[.45, 0], [1, 0], [1, .55], [.62, .62], [.45, .38]], [[.25, .35], [.45, .38], [.62, .62], [.7, 1], [.2, 1]], [[0, 0], [.45, 0], [.45, .38], [.25, .35], [.2, 1], [0, 1]]];
+  cutCache = polys.map(pl => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.beginPath(); pl.forEach(([u, v], i) => x[i ? 'lineTo' : 'moveTo'](u * W, v * H)); x.closePath(); x.clip(); x.drawImage(img, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; });
+  return cutCache;
+}
+function dropCoins(p, n, power) {
+  for (let i = 0; i < n; i++) {
+    const v = new THREE.Vector3(rand(-1, 1) * power * .6, rand(.3, 1.1) * power, rand(-.2, .6) * power * .4);
+    coinsFlying++;
+    spawn('coin', p.clone().add(new THREE.Vector3(rand(-.4, .4), rand(-.3, .3), .4)), { v, g: G * .8, life: rand(1.3, 1.9), s0: .42, rv: 0, bounce: .2, spinX: rand(8, 14), fadeAt: 1, rot: 0, onEnd: collectCoin });
+  }
+}
+function collectCoin(f) { // the coin flies from where it landed into the counter
+  const p = f.s.position.clone().project(camera), r = renderer.domElement.getBoundingClientRect(), x = r.left + (p.x + 1) / 2 * r.width, y = r.top + (1 - p.y) / 2 * r.height;
+  const dst = $('left').getBoundingClientRect(), el = document.createElement('img'); el.src = 'smash-fest/coin.webp'; el.className = 'flyc'; el.alt = ''; document.body.appendChild(el);
+  const tx = dst.left - 14, ty = dst.top + dst.height / 2;
+  const a = el.animate([{ transform: `translate(${x}px,${y}px) scale(1)` }, { transform: `translate(${(x + tx) / 2 + 40}px,${Math.min(y, ty) - 60}px) scale(1.25)`, offset: .45 }, { transform: `translate(${tx}px,${ty}px) scale(.7)` }], { duration: 520 + Math.random() * 200, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' });
+  el.style.left = el.style.top = '0';
+  const g0 = gen; a.onfinish = () => { el.remove(); if (g0 !== gen) return; coinsGot++; coinsFlying--; Snd.coin(); bumpHud(); };
+}
+
+/* =====================================================================================
+   Simulation step
+   ===================================================================================== */
+// Stacks sleep (perfectly still) until something touches them. A sleeping piece wakes when a ball or a moving
+// piece comes within reach, so the wake spreads through a stack as it falls and nothing is left floating.
+function wakeNear() {
+  const movers = [];
+  for (const b of balls) if (!b.dead) movers.push([b.body.position, b.def.r + .15]);
+  for (const i of items) { const bd = i.body; if (!i.gone && bd.sleepState === CANNON.Body.AWAKE && (bd.velocity.lengthSquared() > .05 || bd.angularVelocity.lengthSquared() > .2)) movers.push([bd.position, i.rad + .08]); }
+  if (!movers.length) return;
+  for (const i of items) {
+    if (i.gone || i.body.sleepState !== CANNON.Body.SLEEPING) continue; const p = i.body.position;
+    for (const [q, r] of movers) { const dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z, R = r + i.rad; if (dx * dx + dy * dy + dz * dz < R * R) { i.body.wakeUp(); break; } }
+  }
+}
+function physStep() {
+  for (const b of balls) b.lastV.copy(b.body.velocity);
+  for (const i of items) if (!i.gone) { i.pp = i.pp || new THREE.Vector3(); i.pq = i.pq || new THREE.Quaternion(); i.pp.copy(i.body.position); i.pq.copy(i.body.quaternion); }
+  for (const b of balls) b.prevP.copy(b.body.position);
+  if (pin && pin.alive) pin.prevP.copy(pin.body.position);
+  for (const b of balls) if (!b.firstHit && !b.dead) b.body.force.y += b.body.mass * (G - (b.def.gFly || GB));
+  wakeNear(); world.step(STEP); recordNormals(world); simTime += STEP;
+  // ball events, outside the solver
+  for (const b of balls) {
+    if (b.dead) continue;
+    if (b.firstHit && !b.done1) {
+      b.done1 = true; impact(b);
+      if (b.def.shatter && b.firstHit.speed > 2) { shatter(b, b.firstHit); continue; }
+    }
+  }
+  if (pin && pin.alive && !pin.away) { // keep the swing at its set width: feed or bleed energy a little each step
+    const v = pin.body.velocity, w2 = G / ROPE, x = pin.body.position.x - ANCHOR.x, E = v.x * v.x + w2 * x * x, E0 = w2 * pin.amp * pin.amp;
+    if (Math.abs(v.x) < .05 && Math.abs(x) < .1) v.x = .3; v.x *= 1 + clamp((E0 - E) / E0, -1, 1) * .006;
+  }
+  while (pendingFx.length) pendingFx.shift()();
+}
+function clearPieces(dt) {
+  items.forEach(i => {
+    if (i.gone) return; const p = i.body.position;
+    if (!i.cleared && (p.y < TOP - .3 || Math.abs(p.z) > DEPTH / 2 + .3 || Math.abs(p.x) > standHalf + .45)) {
+      i.cleared = true; if (i.t === 'can') { score += 300; NA_haptic('light'); bumpHud(); } else score += 25;
+    }
+    if (i.cleared) { // pieces settle in the snow, then shrink away
+      if (p.y < 1.2 && i.body.velocity.length() < .6) i.rest += dt; else i.rest = 0;
+      if (i.rest > .9 || p.y < -5) i.fade += dt;
+      if (i.fade) { const k = Math.max(0, 1 - i.fade / .3); i.mesh.scale.setScalar(k); if (k === 0) { i.gone = true; world.removeBody(i.body); sceneItems.remove(i.mesh); } }
+    }
+  });
+  balls = balls.filter(b => {
+    const p = b.body.position, age = simTime - b.born;
+    if (!b.dead && !b.fade && (age > (b.chunk ? 2 : 3.2) || p.y < -3 || p.z < -6 || (b.firstHit && p.z > 2.4 && b.body.velocity.z > 0) || (p.y < b.def.r + .05 && b.body.velocity.length() < .8 && age > .8))) b.fade = 1e-6;
+    if (b.dead || b.fade) {
+      if (b.dead) b.fade = 1; else b.fade += dt / .25;
+      const k = Math.max(0, 1 - b.fade); b.s.scale.multiplyScalar(k ? 1 : 0); b.s.material.opacity = k;
+      if (k === 0 || b.dead) { world.removeBody(b.body); sceneItems.remove(b.s, b.sh); b.s.material.dispose(); return false; }
+    }
+    return true;
+  });
+}
+
+/* ---------- draw: interpolate between the last two physics states ---------- */
+const _q = new THREE.Quaternion(), _v = new THREE.Vector3();
+function sync(alpha) {
+  items.forEach(i => { if (i.gone) return; if (i.pp && alpha < 1) { i.mesh.position.lerpVectors(i.pp, _v.copy(i.body.position), alpha); i.mesh.quaternion.slerpQuaternions(i.pq, _q.copy(i.body.quaternion), alpha); } else { i.mesh.position.copy(i.body.position); i.mesh.quaternion.copy(i.body.quaternion); } });
+  balls.forEach(b => {
+    const p = _v.copy(b.body.position); if (alpha < 1) p.lerpVectors(b.prevP, p, alpha);
+    b.sh.position.copy(p);
+    // nudge the card toward the camera so it isn't cut in half by what it touches
+    const toCam = camera.position.clone().sub(p).normalize(); b.s.position.copy(p).addScaledVector(toCam, b.def.r * .7);
+    b.rot -= b.body.angularVelocity.z * (1 / 60) + (b.rv || 0) / 60; b.s.material.rotation = b.rot;
+    const base = b.def.r * 2.04, sq = b.squash || 0, ih = b.def.ih || 1, iw = b.def.iw || 1;
+    b.s.scale.set(base * (1 + sq * .18), base * (ih / iw) * (1 - sq * .15), 1); b.squash = Math.max(0, sq - .12);
+  });
+  if (pin) {
+    const p = pin.alive ? _v.copy(pin.body.position) : null;
+    if (p && alpha < 1) p.lerpVectors(pin.prevP, p, alpha);
+    if (p) {
+      const ang = Math.atan2(p.x - ANCHOR.x, ANCHOR.y - p.y), wob = Math.sin(simTime * 40) * pin.wob * .12;
+      const top = new THREE.Vector3(p.x - Math.sin(ang) * RING_UP, p.y + Math.cos(ang) * RING_UP, p.z); // the ring
+      pin.sprite.position.copy(top); pin.sprite.material.rotation = ang + wob; pin.knot.position.copy(top); pin.shadowBox.position.x = p.x + MID_X;
+      const pf = 1 + pin.flash * .12; pin.sprite.scale.set(PIN_W * pf, PIN_H * pf, 1); pin.flash = Math.max(0, pin.flash - .08); pin.wob = Math.max(0, pin.wob - .02);
+      const mid = top.clone().add(new THREE.Vector3(ANCHOR.x, ANCHOR.y, ANCHOR.z)).multiplyScalar(.5), len = top.distanceTo(new THREE.Vector3(ANCHOR.x, ANCHOR.y, ANCHOR.z));
+      pin.rope.position.copy(mid); pin.rope.scale.set(1, len, 1); pin.rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(ANCHOR.x, ANCHOR.y, ANCHOR.z).sub(top).normalize());
+    } else { const l = pin.rope.scale.y = Math.max(.01, pin.rope.scale.y * .93); pin.rope.quaternion.identity(); pin.rope.position.set(ANCHOR.x, ANCHOR.y - l / 2, ANCHOR.z); } // the loose rope springs back up to the beam
+  }
+}
+
+/* ---------- loop ---------- */
+let last = performance.now(), acc = 0, trailAcc = 0;
+function loop() {
+  const now = performance.now(), rdt = Math.min(.05, (now - last) / 1000); last = now;
+  if (state === 'play' || state === 'won') {
+    let dt = rdt;
+    if (juice.freeze > 0) { juice.freeze -= rdt; dt *= .04; }
+    if (juice.slowT > 0) { juice.slowT -= rdt; dt *= juice.slow; }
+    acc += dt; let n = 0; while (acc >= STEP && n < 16) { physStep(); acc -= STEP; n++; } if (n === 16) acc = 0;
+    clearPieces(dt); updateFx(dt);
+    // smoke trail behind flying balls makes the arc easy to follow
+    trailAcc += dt; if (trailAcc > .022) { trailAcc = 0; balls.forEach(b => { if (!b.dead && !b.firstHit && !b.chunk && simTime - b.born < 1.4) spawn('puff', new THREE.Vector3().copy(b.body.position), { life: .32, s0: b.def.r * 1.1, s1: b.def.r * .3, op: .55, fadeAt: 0, order: 3 }); }); }
+    if (pin) { if (state === 'play' && !pin.alive && coinsFlying <= 0 && !fx.some(f => f.onEnd)) { state = 'won'; endT = .5; } else if (state === 'play' && pin.alive && !pin.away && !queue.length && simTime - lastFire > 1.6 && coinsFlying <= 0) { pin.away = true; callout(pin.hp <= Math.ceil(pin.max / 2) ? 'SO CLOSE!' : 'IT GOT AWAY!'); state = 'won'; endT = 1.3; } }
+    else if (state === 'play' && !alive()) { state = 'won'; endT = 1.1; callout('CLEAR!'); Snd.win(); }
+    else if (state === 'play' && !queue.length && !endT && simTime - lastFire > .5) endT = 2.8;
+    if (endT > 0 && (endT -= dt) <= 0) { endT = 0; if (state === 'won') win(); else if (alive()) lose(); else { state = 'won'; endT = .3; } }
+    sync(clamp(acc / STEP, 0, 1));
+  } else updateFx(0);
+  // cannon spring, camera kick and shake
+  CAN_K.kickV += (-CAN_K.kick * 260 - CAN_K.kickV * 20) * rdt; CAN_K.kick += CAN_K.kickV * rdt;
+  if (aiming && aimT) CAN_K.yawT = cannonYawFor(aimT);
+  CAN_K.yaw += (CAN_K.yawT - CAN_K.yaw) * Math.min(1, rdt * 14);
+  cannon.position.y = CAN_K.size * .5 + CAN_K.kick; cannonPivot.rotation.z = 0; cannonPivot.quaternion.copy(camera.quaternion); cannonPivot.rotateZ(CAN_K.yaw);
+  CAN_K.squash = Math.max(0, CAN_K.squash - rdt * 6); cannon.scale.set(CAN_K.size * (1 + CAN_K.squash * .07), CAN_K.size * (1 - CAN_K.squash * .07), 1);
+  juice.kickV += (-juice.kick * 300 - juice.kickV * 22) * rdt; juice.kick += juice.kickV * rdt;
+  juice.shake *= Math.pow(.0009, rdt); const sh = juice.shake;
+  placeCamera(-juice.kick * 1.4, -juice.kick * .5 + (Math.random() - .5) * sh, (Math.random() - .5) * sh);
+  drawAim(now);
+  renderer.render(scene, camera); requestAnimationFrame(loop);
+}
+
+/* ---------- input ---------- */
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', e => {
+  if (state !== 'play') return; if (introOpen) { closeIntro(); return; }
+  cv.setPointerCapture(e.pointerId); aiming = true; aimT = targetFrom(e.clientX, e.clientY);
+});
+cv.addEventListener('pointermove', e => { if (aiming) aimT = targetFrom(e.clientX, e.clientY) || aimT; });
+cv.addEventListener('pointerup', e => { if (!aiming) return; aiming = false; const T = targetFrom(e.clientX, e.clientY) || aimT; if (T) fire(T); });
+cv.addEventListener('pointercancel', () => { aiming = false; });
+
+/* ---------- new ball intro (once per ball type) ---------- */
+function maybeIntro() {
+  const seen = store.get('sf_seen', []), kinds = [...new Set(queue)], k = kinds.find(t => seen.indexOf(t) < 0);
+  if (!k || LEVELS[level - 1].pinata) return;
+  seen.push(k); store.set('sf_seen', seen); const d = BALLS[k];
+  introOpen = true; // the shared card: one at a time, the tap that closes it never fires
+  GUI.card({ ribbon: 'New ball!', img: 'smash-fest/' + d.img + '.webp', title: d.name, text: d.desc, cta: 'Got it!', onClose: () => { introOpen = false; last = performance.now(); } });
+}
+function closeIntro() { if (introOpen && GUI.card.close) GUI.card.close(); introOpen = false; }
+
+/* ---------- flow ---------- */
+function show(id) { document.querySelectorAll('.overlay').forEach(o => o.classList.remove('show')); if (id) $(id).classList.add('show'); }
+function begin(n) { build(n); state = 'play'; show(null); last = performance.now(); acc = 0; window.__naT0 = performance.now(); maybeIntro(); if (pin) callout('PIÑATA!'); }
+function menu() { const p = prog(); const lv = Math.min(NUM, p.level); $('playBtn').textContent = 'PLAY LEVEL ' + lv; const tot = p.stars.slice(0, NUM).reduce((a, b) => a + (b || 0), 0); $('bestStart').textContent = tot ? 'STARS ' + tot + '/' + NUM * 3 : ''; show('startOv'); }
+function win() {
+  state = 'over'; const p = prog(); let stars, extra;
+  if (pin) { stars = !pin.alive ? 3 : pin.hp <= Math.ceil(pin.max / 2) ? 2 : 1; score += coinsGot * 50; extra = { bonusCoins: coinsGot }; }
+  else { score += queue.length * 60; stars = starsFor(used); }
+  p.stars[level - 1] = Math.max(p.stars[level - 1] || 0, stars); if (level >= p.level) p.level = Math.min(NUM, level + 1); store.set('sf_prog', p);
+  window.__naReport && window.__naReport({ game: 'smash-fest', score, stars, level, won: true, extra });
+  $('winHd').textContent = pin ? (!pin.alive ? 'FIESTA!' : stars > 1 ? 'SO CLOSE!' : 'NICE TRY!') : 'SMASHED!';
+  $('winStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars); $('stScore').textContent = score.toLocaleString();
+  $('stLeft').textContent = pin ? coinsGot : queue.length; $('stLeftK').textContent = pin ? 'Coins' : 'Balls left';
+  $('winTag').textContent = pin ? (pin.alive ? 'You keep the coins. Break it open for three stars!' : 'Piñata party! Coins go to your purse.') : 'Cleared in ' + Math.max(1, used) + (used > 1 ? ' shots' : ' shot') + (stars < 3 ? '. Three stars: ' + PAR + (PAR > 1 ? ' shots' : ' shot') : '!');
+  $('nextBtn').style.display = level >= NUM ? 'none' : ''; NA_haptic('success'); show('winOv');
+}
+function lose() { state = 'over'; window.__naReport && window.__naReport({ game: 'smash-fest', score, stars: 0, level, won: false }); NA_haptic('fail'); Snd.fail(); $('moreBtn').disabled = false; show('failOv'); }
+$('playBtn').onclick = () => begin(Math.min(NUM, prog().level));
+$('nextBtn').onclick = () => begin(Math.min(NUM, level + 1));
+$('replayBtn').onclick = $('retryBtn').onclick = $('restartBtn').onclick = () => begin(level);
+$('resetBtn').onclick = () => { if (state === 'play') begin(level); };
+$('pauseBtn').onclick = () => { if (state !== 'play') return; state = 'pause'; aiming = false; $('pauseTag').textContent = pin ? 'Piñata party' : 'Level ' + level; show('pauseOv'); };
+$('skipBtn').onclick = () => { const p = prog(); p.level = Math.max(p.level, Math.min(NUM, level + 1)); store.set('sf_prog', p); if (level >= NUM) menu(); else begin(level + 1); }; // test tool: skip this level (stripped from release)
+$('resumeBtn').onclick = () => { state = 'play'; last = performance.now(); acc = 0; show(null); };
+$('moreBtn').onclick = async () => { $('moreBtn').disabled = true; let ok = false; try { ok = window.NA && NA.rewarded ? await NA.rewarded('revive') : true; } catch (e) {} if (ok) { const k = [...new Set(LEVELS[level - 1].q.split(',').map(s => s.split('*')[0]))]; for (let i = 0; i < 5; i++) queue.push(k[i % k.length]); shotsMax += 5; state = 'play'; endT = 0; last = performance.now(); acc = 0; lastFire = simTime; hud(); show(null); } else $('moreBtn').disabled = false; };
+resize(); build(Math.min(NUM, prog().level)); state = 'menu'; menu(); requestAnimationFrame(loop);
+window.__SF = {
+  begin, get t() { return simTime; }, get state() { return state; }, get world() { return world; }, get level() { return level; },
+  snap: () => items.map(i => [i.t, +i.body.position.x.toFixed(3), +i.body.position.y.toFixed(3), +i.body.position.z.toFixed(3), i.body.sleepState]),
+  cans: () => items.filter(i => i.t === 'can' && !i.cleared).map(i => [i.body.position.x, i.body.position.y]),
+  pieces: () => items.filter(i => !i.cleared).map(i => [i.t, i.body.position.x, i.body.position.y]),
+  alive, shots: () => queue.length, queue: () => queue.slice(), coins: () => coinsGot, pinata: () => pin && { hp: pin.hp, alive: pin.alive, x: pinMid().x, y: pinMid().y },
+  fireWorld: (x, y, z) => { lastFire = -9; return fire(new THREE.Vector3(x, y, z == null ? .4 : z)); },
+  fireScreen: (x, y) => { lastFire = -9; return fire(targetFrom(x, y)); },
+  aimWorld: (x, y, z) => { aiming = true; aimT = new THREE.Vector3(x, y, z == null ? .4 : z); CAN_K.yawT = cannonYawFor(aimT); },
+  aimScreen: (x, y) => { aiming = !!(x || y); aimT = aiming ? targetFrom(x, y) : null; },
+  sim: s => { const n = Math.round(s / STEP); for (let i = 0; i < n; i++) { physStep(); if (i % 4 === 0) clearPieces(STEP * 4); } },
+  closeIntro, setQueue: q => { queue = q.slice(); hud(); }, levels: NUM, isPinata: n => !!LEVELS[n - 1].pinata,
+  clearCans: () => items.forEach(i => { if (i.t === 'can') { i.body.wakeUp(); i.body.position.y = -1; } })
+};
+</script>
+<script src="ui/ui.js"></script>
+<script src="ui/game.js"></script>
+<script>GUI.sound(document.getElementById('sndBtn'));</script>
+<script src="ui/tutorial.js"></script>
+<script>if (window.UI && UI.game) UI.game('#ff7ad0', '#b8287f');</script>
+<script src="lobby.js"></script>
+</body>
+</html>

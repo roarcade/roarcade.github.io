@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Hungry Hole</title>
+<meta name="theme-color" content="#1f7f66">
+<style>
+  :root { --plum: #2a0e3f; --gold: #ffd84a; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { height: 100%; background: #1f7f66; color: #fff; font-family: Rubik, system-ui, sans-serif; overflow: hidden; touch-action: none; }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  body { --g-ban-top: calc(env(safe-area-inset-top, 0px) + 192px); }
+  #hud { position: fixed; left: 0; right: 0; top: 0; z-index: 10; pointer-events: none; }
+  #time { min-width: 84px; justify-content: center; font-size: 22px; }
+  #under { padding: 6px 16px 0; display: flex; flex-direction: column; align-items: center; gap: 9px; }
+  #grow { width: min(240px, 62vw); } #grow.pop { animation: g-bump .3s; }
+  #goals { display: flex; justify-content: center; gap: 8px; }
+  .goal { position: relative; width: 74px; height: 72px; border-radius: 15px; background: rgba(44, 15, 92, .88); box-shadow: 0 0 0 2px var(--plum), 0 0 0 4px var(--gold), 0 0 0 6px var(--plum); text-align: center; font: 400 19px/1 'Lilita One', sans-serif; -webkit-text-stroke: 4px var(--plum); paint-order: stroke fill; }
+  .goal img { display: block; width: 46px; height: 46px; margin: 1px auto -3px; } .goal small { position: absolute; left: 0; right: 0; top: -9px; font-size: 13px; color: var(--gold); }
+  .goal.done { background: rgba(23, 140, 62, .92); } .goal.wait img { filter: grayscale(.85) brightness(.75); }
+  .goal.done b::before { content: ''; display: inline-block; width: 9px; height: 16px; border: solid #fff; border-width: 0 5px 5px 0; transform: rotate(42deg); margin-top: -2px; }
+  .pop { position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none; font: 400 22px/1 'Lilita One', sans-serif; -webkit-text-stroke: 5px var(--plum); paint-order: stroke fill; white-space: nowrap; opacity: 0; will-change: transform, opacity; }
+  #stick { position: fixed; left: 0; top: 0; z-index: 7; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .4); background: rgba(42, 14, 63, .16); pointer-events: none; opacity: 0; transition: opacity .15s; }
+  #stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255, 255, 255, .6); box-shadow: 0 0 0 3px rgba(42, 14, 63, .4); }
+  #hint { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 60px); z-index: 9; text-align: center; pointer-events: none; opacity: 0; transition: opacity .25s; }
+  #hint.on { opacity: 1; } #hint img { width: 74px; animation: hh 1.7s ease-in-out infinite; } @keyframes hh { 0%, 100% { transform: translateX(-50px); } 50% { transform: translateX(50px); } }
+  #hint .g-strip { margin: 8px auto 0; font-size: 19px; white-space: normal; max-width: 86vw; }
+  #flash { position: fixed; inset: 0; z-index: 6; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 30px #ff3b5c; }
+  .overlay { display: none; } .overlay.show { display: flex; }
+  #stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin: 14px 0 16px; }
+  #stages button { min-width: 0; height: 66px; border: 3px solid var(--plum); border-radius: 14px; color: #fff; background: linear-gradient(180deg, #a06bff, #6b2bd9); box-shadow: 0 4px 0 #3a1580; font: 400 24px/1 'Lilita One', sans-serif; -webkit-text-stroke: 4px var(--plum); paint-order: stroke fill; }
+  #stages button.on { background: linear-gradient(180deg, #ff7ad0, #d61f95); box-shadow: 0 4px 0 #8a0f60, 0 0 0 3px var(--gold); } #stages button:disabled { opacity: .45; }
+  #stages .s { display: block; height: 15px; margin-top: 5px; } #stages .s img { width: 14px; height: 14px; }
+  body.g-card-open #hud, body.g-card-open #hint { visibility: hidden; }
+</style>
+<link rel="stylesheet" href="ui/ui.css">
+<link rel="stylesheet" href="ui/game.css">
+<script src="progression.js"></script>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="flash"></div><div id="stick"><i></i></div>
+<div id="hud">
+  <header class="g-hud">
+    <div class="g-l"><button class="g-ib" id="pauseBtn" aria-label="Pause"><i class="g-pause"></i></button></div>
+    <div class="g-c"><div class="g-chip" id="time"><b id="timeT">1:30</b></div></div>
+    <div class="g-r"><button class="g-ib" id="sndBtn" aria-label="Sound"></button></div>
+  </header>
+  <div id="under"><div class="g-meter txt" id="grow"><i></i><span>SIZE 1</span></div><div id="goals"></div></div>
+</div>
+<div id="hint"><img src="ui/kit/hand.webp" alt=""><div class="g-strip">Drag anywhere to move the hole</div></div>
+
+<div id="startOv" class="overlay show"><div class="card">
+  <div class="logo">HUNGRY<span>HOLE</span></div>
+  <div class="tag">Swallow small things to grow. Then swallow the whole party!</div>
+  <div id="stages"></div>
+  <button class="btn" id="playBtn">PLAY</button>
+</div></div>
+<div id="pauseOv" class="overlay"><div class="card">
+  <div class="hd">PAUSED</div><div class="tag" id="pauseTag"></div>
+  <button class="btn" id="resumeBtn">RESUME</button>
+  <button class="btn alt" id="restartBtn">RESTART</button>
+  <button class="btn alt" id="menuBtn">ALL STAGES</button>
+</div></div>
+<div id="winOv" class="overlay"><div class="card">
+  <div class="hd" id="winHd">BURP!</div><div class="stars" id="winStars"></div>
+  <div class="stats"><div class="stat"><div class="v" id="stScore">0</div><div class="k">Score</div></div><div class="stat"><div class="v" id="stTime">0</div><div class="k">Seconds left</div></div></div>
+  <div class="tag" id="winTag"></div>
+  <button class="btn" id="nextBtn">NEXT STAGE</button>
+  <button class="btn alt" id="againBtn">PLAY AGAIN</button>
+</div></div>
+<div id="failOv" class="overlay"><div class="card">
+  <div class="hd">STILL HUNGRY</div><div class="tag" id="failTag"></div>
+  <button class="btn ad" id="moreBtn">+20 SECONDS<small>Watch an ad to keep eating</small></button>
+  <button class="btn" id="retryBtn">TRY AGAIN</button>
+</div></div>
+
+<script src="hungry-hole/sim.js"></script>
+<script src="hungry-hole/look.js"></script>
+<script type="module">
+import * as THREE from './vendor/three-0.160.0.module.min.js';
+const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), HH = window.HH, ID = 'hungry-hole';
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const setting = k => { try { return window.NA && NA.settings ? NA.settings[k] : undefined; } catch (e) {} };
+const haptic = k => { try { window.NA && NA.haptic && NA.haptic(k); } catch (e) {} };
+const calm = () => !!setting('reducedMotion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- sound: everything is synthesised ---------- */
+const Snd = {
+  ac: null, last: {},
+  init() { if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume(); return; } try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); this.bus = this.ac.createDynamicsCompressor(); this.bus.connect(this.ac.destination); } catch (e) { this.ac = null; } },
+  ok(k, gap) { const n = performance.now(); if (!this.ac || setting('sound') === false || n - (this.last[k] || 0) < gap) return false; this.last[k] = n; return true; },
+  tone(f, d, type, vol, to, delay) { const a = this.ac, t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(this.bus); o.start(t); o.stop(t + d + .02); },
+  noise(d, vol, f0) { const a = this.ac, n = Math.floor(a.sampleRate * d), b = a.createBuffer(1, n, a.sampleRate), c = b.getChannelData(0); for (let i = 0; i < n; i++) c[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2; const s = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = f0; g.gain.value = vol; s.buffer = b; s.connect(f).connect(g).connect(this.bus); s.start(); },
+  eat(tier, combo) { if (!this.ok('eat', 38)) return; const f = (tier < 2 ? 420 : 330 / Math.pow(1.32, tier - 2)) * Math.pow(1.045, Math.min(combo, 16)); this.tone(f, .1 + tier * .025, 'sine', .13 + tier * .02, f * (tier < 3 ? 1.7 : .5)); if (tier > 2) { this.noise(.1 + tier * .05, .06 * tier, 700); this.tone(70, .12 + tier * .05, 'sine', .07 * tier, 34); } },
+  stuck() { if (this.ok('stuck', 260)) { this.tone(150, .09, 'square', .035, 110); this.tone(120, .1, 'square', .03, 90, .09); } },
+  grow() { if (this.ok('grow', 0)) [392, 523, 659, 784].forEach((f, i) => this.tone(f, .22, 'triangle', .11, f * 1.02, i * .06)); },
+  goal() { if (this.ok('goal', 0)) [784, 1175].forEach((f, i) => this.tone(f, .25, 'triangle', .09, 0, i * .09)); },
+  power() { if (this.ok('power', 0)) this.tone(300, .4, 'triangle', .1, 1200); },
+  bad() { if (this.ok('bad', 0)) { this.tone(220, .35, 'sawtooth', .09, 70); this.noise(.2, .12, 1800); } },
+  tick() { if (this.ok('tick', 300)) this.tone(980, .06, 'square', .035); },
+  win() { if (this.ok('win', 0)) { this.tone(150, .5, 'sawtooth', .07, 62); [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, .28, 'triangle', .09, 0, .35 + i * .09)); } },
+  lose() { if (this.ok('lose', 0)) [392, 330, 262].forEach((f, i) => this.tone(f, .24, 'triangle', .08, 0, i * .14)); },
+  beatAt: 0, beatN: 0, // a light party beat, faster in the last ten seconds
+  beat(fast) { const a = this.ac; if (!a || setting('sound') === false || setting('music') === false) return; if (this.beatAt < a.currentTime - .3) this.beatAt = a.currentTime + .05; while (this.beatAt < a.currentTime + .12) { const n = this.beatN++, d = this.beatAt - a.currentTime, b = [98, 98, 131, 110][(n >> 4) % 4]; if (n % 4 === 0) this.tone(120, .13, 'sine', .11, 45, d); if (n % 4 === 2) this.tone(b * 2, .1, 'triangle', .035, 0, d); if (n % 8 === 3 || n % 8 === 6) this.tone(b * 3, .09, 'triangle', .022, 0, d); if (n % 2 === 0) this.tone(b, .1, 'triangle', .045, 0, d); this.beatAt += fast ? .105 : .132; } }
+};
+addEventListener('pointerdown', () => Snd.init(), { passive: true });
+
+/* ---------- renderer, camera, light ---------- */
+const renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, powerPreference: 'high-performance' });
+let ratio = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(ratio);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 1, 260); scene.background = new THREE.Color('#1f7f66');
+scene.add(new THREE.HemisphereLight('#fff6ff', '#b58fd8', 2.1)); const sun = new THREE.DirectionalLight('#fff0cf', 2.2); sun.position.set(-6, 11, 5); scene.add(sun);
+const L = window.HHLook(THREE), U = { hole: { value: new THREE.Vector4(0, 0, 1, 4) }, t: { value: 0 } };
+// floor pixels inside the hole are thrown away, so the shaft and whatever falls down it show through
+const CUT = 'uniform vec4 uHole; varying vec3 vW;\n#define cutHole if (distance(vW.xz, uHole.xy) < uHole.z) discard;\n';
+function hook(m, vs, fsHead, fs) { m.onBeforeCompile = s => { s.uniforms.uHole = U.hole; s.uniforms.uT = U.t; s.vertexShader = 'varying vec3 vW; uniform float uT;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + vs); s.fragmentShader = fsHead + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + fs); }; return m; }
+const WPOS = 'vec4 wq = vec4(transformed, 1.); \n#ifdef USE_INSTANCING\n wq = instanceMatrix * wq;\n#endif\n vW = (modelMatrix * wq).xyz;';
+const groundMat = hook(new THREE.MeshBasicMaterial({ vertexColors: true, depthFunc: THREE.AlwaysDepth }), WPOS + ' if (flash > 0.) vColor *= .72 + .42 * step(.35, fract(flash * .37 + uT * .55));', CUT, 'cutHole'); { const f = groundMat.onBeforeCompile; groundMat.onBeforeCompile = s => { f(s); s.vertexShader = 'attribute float flash;\n' + s.vertexShader; }; }
+const ground = new THREE.Mesh(L.ground(HH.MAP), groundMat); ground.frustumCulled = false; ground.renderOrder = -1; scene.add(ground); // painted first, back to front, so its flat layers can never flicker
+const itemMat = hook(new THREE.MeshLambertMaterial({ vertexColors: true }), WPOS, 'uniform vec4 uHole; varying vec3 vW;\n', 'float dk = clamp(-vW.y / uHole.w, 0., 1.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1, .02, .2), smoothstep(0., .9, dk));');
+itemMat.customProgramCacheKey = () => 'item'; groundMat.customProgramCacheKey = () => 'ground';
+scene.add(new THREE.Mesh(L.fence(HH.MAP), new THREE.MeshLambertMaterial({ vertexColors: true })));
+
+/* the hole: dark shaft, glowing lip, two eyes */
+const holeG = new THREE.Group(); scene.add(holeG);
+const shaftGeo = new THREE.CylinderGeometry(1, .86, 1, 40, 8, true); shaftGeo.translate(0, -.5, 0); { const p = shaftGeo.attributes.position, c = new Float32Array(p.count * 3), k = new THREE.Color(), a = new THREE.Color('#b23cff'), b = new THREE.Color('#12041f'); for (let i = 0; i < p.count; i++) { k.copy(a).lerp(b, Math.min(1, Math.pow(-p.getY(i), .55) * 1.1)); c.set([k.r, k.g, k.b], i * 3); } shaftGeo.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+const shaft = new THREE.Mesh(shaftGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })), floorD = new THREE.Mesh(new THREE.CircleGeometry(.9, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#12041f' })); holeG.add(shaft, floorD);
+const lip = new THREE.Mesh(new THREE.TorusGeometry(1.03, .06, 8, 48).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#ff3dbb', emissive: '#a3127a' })), ghost = new THREE.Mesh(new THREE.RingGeometry(1, 1.07, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .42, depthFunc: THREE.GreaterDepth, depthWrite: false })); ghost.position.y = .03; ghost.renderOrder = 6; holeG.add(lip, ghost);
+const eyes = new THREE.Group(), eyeW = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#6a5a80' }), eyeB = new THREE.MeshBasicMaterial({ color: '#2a0e3f' }), pup = []; [-1, 1].forEach(s => { const e = new THREE.Group(); e.position.set(s * .3, .2, -1.05); e.add(new THREE.Mesh(new THREE.SphereGeometry(.24, 16, 12), eyeW)); const p = new THREE.Mesh(new THREE.SphereGeometry(.125, 12, 8), eyeB); e.add(p); pup.push(p); eyes.add(e); }); holeG.add(eyes);
+const arrow = new THREE.Mesh(new THREE.ConeGeometry(.2, .42, 3).rotateX(Math.PI / 2).scale(1, .3, 1), new THREE.MeshBasicMaterial({ color: '#ffd84a' })); arrow.renderOrder = 7; scene.add(arrow);
+const wave = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, depthWrite: false })); wave.position.y = .06; wave.renderOrder = 5; wave.visible = false; scene.add(wave);
+
+/* soft round contact shadows, one instanced draw */
+const shTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 6, 32, 32, 32); g.addColorStop(0, 'rgba(30,8,60,.62)'); g.addColorStop(.6, 'rgba(30,8,60,.4)'); g.addColorStop(1, 'rgba(30,8,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.5, 2.5).rotateX(-Math.PI / 2), hook(new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false }), WPOS, CUT, 'cutHole'), 480); shadows.material.customProgramCacheKey = () => 'shadow'; shadows.frustumCulled = false; shadows.renderOrder = 3; scene.add(shadows);
+
+/* confetti: one instanced draw */
+const NC = 140, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, .6), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), NC), cp = Array.from({ length: NC }, () => ({ l: 0 })); let ci = 0, confLive = 0; conf.frustumCulled = false; scene.add(conf);
+{ const cs = ['#ff3dbb', '#2fdcff', '#ffd84a', '#7b3ae8', '#ffffff', '#ff8a2e'].map(c => new THREE.Color(c)), z = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < NC; i++) { conf.setColorAt(i, cs[i % 6]); conf.setMatrixAt(i, z); } }
+function burst(n, x, z, R, up) { for (let i = 0; i < n; i++) { const p = cp[ci = (ci + 1) % NC], a = Math.random() * 6.283, s = R * (.6 + Math.random() * 1.6); p.x = x + Math.sin(a) * R * .5; p.z = z + Math.cos(a) * R * .5; p.y = .1; p.vx = Math.sin(a) * s; p.vz = Math.cos(a) * s; p.vy = up * (.7 + Math.random() * .7); p.s = .07 + R * .06; p.r = Math.random() * 6; p.l = p.m = .6 + Math.random() * .5; } confLive = 2; }
+
+/* ---------- instanced items ---------- */
+const O = new THREE.Object3D(), meshes = {}, V = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), M4 = new THREE.Matrix4(), PV = new THREE.Vector3(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), tint = new THREE.Color();
+let run = null;
+function load(stage) {
+  run = new HH.Run(stage); const n = {}; run.items.forEach(it => { it.slot = n[it.k] = (n[it.k] || 0); n[it.k]++; });
+  for (const k in meshes) { scene.remove(meshes[k]); meshes[k].dispose(); delete meshes[k]; }
+  for (const k in n) { const m = meshes[k] = new THREE.InstancedMesh(L.models[k], itemMat, n[k]); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+  run.items.forEach(it => { const t = ((it.i * 37) % 11) / 11; meshes[it.k].setColorAt(it.slot, tint.setRGB(.93 + t * .12, .93 + ((it.i * 53) % 7) / 7 * .12, 1)); it.dirty = true; });
+  shadows.count = run.items.length; cam.d = 0; drawItems();
+}
+function drawItems() {
+  let sh = false; const T = run.t;
+  for (const it of run.items) {
+    const spin = it.K.power && it.st === 0; if (!it.dirty && !spin) continue; it.dirty = false; const m = meshes[it.k]; m.instanceMatrix.needsUpdate = true; sh = true;
+    if (it.st === 3) { m.setMatrixAt(it.slot, HIDE); shadows.setMatrixAt(it.i, HIDE); continue; }
+    const sn = Math.sin(it.th), cs = Math.cos(it.th); let y = it.cy - cs * it.hc; if (spin && !it.live) y += .18 + Math.sin(T * 3 + it.i) * .1; if (it.K.runs && it.st === 0) y += Math.abs(Math.sin(T * 9 + it.i)) * .07;
+    q1.setFromAxisAngle(V.set(it.nz, 0, -it.nx), it.th).multiply(q2.setFromAxisAngle(UP, spin ? T * 2 : it.yaw)); PV.set(it.cx - it.nx * sn * it.hc, y, it.cz - it.nz * sn * it.hc);
+    m.setMatrixAt(it.slot, M4.compose(PV, q1, spin ? V.setScalar(1.25) : ONE));
+    const s = it.st === 2 ? it.K.r * clamp(1 + it.cy / (it.hc + .01) * .5 - .5, 0, 1) : it.K.r; shadows.setMatrixAt(it.i, M4.compose(PV.set(it.cx + it.K.r * .12 + it.K.h * .05, .012, it.cz + it.K.h * -.03), q1.identity(), V.set(s, 1, s)));
+  }
+  if (sh) shadows.instanceMatrix.needsUpdate = true;
+}
+
+/* ---------- goal pictures: the real models, photographed once ---------- */
+const pics = {};
+function photos() {
+  const c2 = document.createElement('canvas'); c2.width = c2.height = 112; // a small throwaway renderer with a clear background
+  const R2 = new THREE.WebGLRenderer({ canvas: c2, alpha: true, antialias: true, preserveDrawingBuffer: true }), S = new THREE.Scene(), c = new THREE.PerspectiveCamera(24, 1, .1, 60), mat = new THREE.MeshLambertMaterial({ vertexColors: true }), d = new THREE.DirectionalLight('#fff0cf', 2.4);
+  S.add(new THREE.HemisphereLight('#ffffff', '#b58fd8', 2.4)); d.position.set(-4, 7, 6); S.add(d);
+  for (const k of new Set(HH.STAGES.flatMap(s => Object.keys(s.goals)))) {
+    const m = new THREE.Mesh(L.models[k].clone(), mat), K = HH.KINDS[k], r = Math.hypot(K.r, K.h / 2) * 1.06; m.rotation.y = k === 'duck' ? .8 : -.5; S.add(m);
+    c.position.set(0, K.h / 2 + r * 2.4, r * 4.6); c.lookAt(0, K.h / 2, 0); R2.render(S, c); pics[k] = c2.toDataURL(); S.remove(m); m.geometry.dispose();
+  }
+  R2.dispose(); R2.forceContextLoss();
+}
+
+/* ---------- camera: pulls back a clear step with every size ---------- */
+const cam = { d: 0, x: 0, z: 0, shake: 0 };
+function placeCamera(dt) {
+  const H = run.hole, a = innerWidth / innerHeight, want = (9 + HH.SIZES[run.size - 1].R * 12.5) * clamp(.56 / a, .8, 1.35); if (!cam.d) { cam.d = want; cam.x = H.x; cam.z = H.z; }
+  cam.d += (want - cam.d) * (1 - Math.exp(-dt * 3.2)); const k = 1 - Math.exp(-dt * 9), bx = Math.max(0, HH.MAP.x + 2 - cam.d * .2 * a), bz = Math.max(0, HH.MAP.z - cam.d * .13); cam.x += (clamp(H.x + H.vx * .1, -bx, bx) - cam.x) * k; cam.z += (clamp(H.z + H.vz * .1, -bz, bz) - cam.z) * k; // near the hedge the view stops, the hole goes on
+  cam.shake *= Math.exp(-dt * 7); const s = calm() ? 0 : cam.shake; const ox = (Math.random() - .5) * s, oz = (Math.random() - .5) * s;
+  camera.position.set(cam.x + ox, cam.d * .84, cam.z + cam.d * .54 + oz); camera.lookAt(cam.x + ox, 0, cam.z - cam.d * .012 + oz);
+}
+function resize() { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize);
+
+/* ---------- drag anywhere ---------- */
+const inp = { id: null, ax: 0, ay: 0, x: 0, z: 0, keys: {} }, REACH = 52;
+const cv = $('cv'), stick = $('stick');
+cv.addEventListener('pointerdown', e => { if (state !== 'play' || inp.id !== null) return; inp.id = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (er) {} inp.ax = e.clientX; inp.ay = e.clientY; inp.x = inp.z = 0; stick.style.transform = `translate(${inp.ax}px,${inp.ay}px)`; stick.firstChild.style.transform = ''; stick.style.opacity = 1; });
+cv.addEventListener('pointermove', e => {
+  if (e.pointerId !== inp.id) return; let dx = e.clientX - inp.ax, dy = e.clientY - inp.ay; const d = Math.hypot(dx, dy);
+  if (d > REACH) { const f = (d - REACH) / d; inp.ax += dx * f; inp.ay += dy * f; dx -= dx * f; dy -= dy * f; stick.style.transform = `translate(${inp.ax}px,${inp.ay}px)`; } // the stick follows the thumb, so turning back is instant
+  const m = Math.min(1, d / (REACH * .8)); if (d > 4) { const l = Math.hypot(dx, dy) || 1; inp.x = dx / l * m; inp.z = dy / l * m; $('hint').classList.remove('on'); } stick.firstChild.style.transform = `translate(${dx}px,${dy}px)`;
+});
+const lift = e => { if (e && e.pointerId !== inp.id) return; inp.id = null; inp.x = inp.z = 0; stick.style.opacity = 0; };
+cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift); cv.addEventListener('lostpointercapture', lift);
+addEventListener('keydown', e => { inp.keys[e.key.toLowerCase()] = 1; }); addEventListener('keyup', e => { delete inp.keys[e.key.toLowerCase()]; }); addEventListener('blur', () => { inp.keys = {}; });
+
+/* ---------- HUD ---------- */
+const pops = Array.from({ length: 9 }, () => { const d = document.createElement('div'); d.className = 'pop'; document.body.appendChild(d); return d; }); let pi = 0;
+function pop(t, x, z, col, big) { V.set(x, .4, z).project(camera); const d = pops[pi = (pi + 1) % 9], px = clamp((V.x + 1) / 2 * innerWidth, 60, innerWidth - 60), py = (1 - V.y) / 2 * innerHeight - 30; d.textContent = t; d.style.color = col || '#fff'; d.style.fontSize = (big || 22) + 'px'; d.getAnimations().forEach(a => a.cancel()); d.animate([{ opacity: 0, transform: `translate(${px}px,${py}px) translate(-50%,-50%) scale(.5)` }, { opacity: 1, transform: `translate(${px}px,${py - 18}px) translate(-50%,-50%) scale(1.15)`, offset: .2 }, { opacity: 1, transform: `translate(${px}px,${py - 34}px) translate(-50%,-50%) scale(1)`, offset: .65 }, { opacity: 0, transform: `translate(${px}px,${py - 58}px) translate(-50%,-50%) scale(.9)` }], { duration: big ? 950 : 700, easing: 'ease-out' }); }
+let hudT = '', hudG = '';
+function buildGoals() { $('goals').innerHTML = run.goals.map(g => `<div class="goal" data-k="${g.k}" aria-label="${HH.KINDS[g.k].n}"><small></small><img src="${pics[g.k]}" alt=""><b></b></div>`).join(''); hudT = hudG = ''; paintGoals(); }
+function paintGoals(k) { run.goals.forEach((g, i) => { const e = $('goals').children[i], left = g.need - g.got, tier = HH.KINDS[g.k].tier, wait = tier > run.size; e.classList.toggle('done', !left); e.classList.toggle('wait', wait); e.children[0].textContent = wait ? 'SIZE ' + tier : ''; e.children[2].textContent = left || ''; if (g.k === k) GUI.bump(e); }); }
+function hud() {
+  const s = Math.ceil(run.left), t = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (t !== hudT) { hudT = t; $('timeT').textContent = t; $('time').classList.toggle('warn', s <= 10); if (s <= 10 && s > 0 && !run.over) Snd.tick(); }
+  const g = run.size + ':' + Math.round(run.grown() * 40); if (g !== hudG) { hudG = g; $('grow').firstChild.style.width = run.grown() * 100 + '%'; $('grow').lastChild.textContent = run.size === HH.SIZES.length ? 'BIGGEST SIZE' : 'SIZE ' + run.size; }
+}
+
+/* ---------- events from the rules ---------- */
+let juiceE = 0, blink = 3, waveT = 0, stuckTip = 0;
+function react(ev) {
+  const H = run.hole, it = ev.it, K = it && it.K;
+  if (ev.e === 'eat') {
+    juiceE = Math.min(1, juiceE + .25 + K.tier * .12); Snd.eat(K.tier, ev.combo); if (K.tier >= run.size - 1) burst(K.tier < 2 ? 3 : 4 + K.tier * 2, H.x, H.z, H.R, 3 + H.R * 2); if (K.tier >= 4) { cam.shake = Math.max(cam.shake, H.R * .16); haptic(K.tier > 5 ? 'heavy' : 'medium'); } else haptic('light');
+    if (ev.goal) paintGoals(it.k); if (ev.full) { Snd.goal(); pop(K.n + ' done!', H.x, H.z - H.R, '#9cf58a', 28); } else if (ev.pts && K.tier > 1 && K.tier >= run.size - 1) pop('+' + ev.pts, H.x + (Math.random() - .5) * H.R, H.z, ev.goal ? '#ffd84a' : '#fff', 18 + K.tier * 3); else if (ev.combo && ev.combo % 10 === 0) pop('COMBO ' + ev.combo, H.x, H.z, '#2ff3ff', 26);
+  } else if (ev.e === 'grow') { Snd.grow(); haptic('success'); waveT = 1; burst(34, H.x, H.z, H.R, 6 + H.R * 2.2); juiceE = 1; paintGoals(); GUI.bump($('grow')); GUI.banner({ title: 'Size ' + ev.size + '!', sub: FOOD[ev.size], icon: 'bolt', tone: 'good', ms: 1500, now: true, group: 'grow' }); }
+  else if (ev.e === 'stuck') { Snd.stuck(); if (run.t - stuckTip > 1.2) { stuckTip = run.t; pop('Size ' + K.tier, it.x, it.z, '#ff9aaa', 20); } }
+  else if (ev.e === 'bad') { Snd.bad(); cam.shake = .3 + H.R * .25; haptic('fail'); pop('OUCH! -4 s', H.x, H.z, '#ff6a80', 28); $('flash').animate([{ opacity: .9 }, { opacity: 0 }], 450); }
+  else if (ev.e === 'fizz') { Snd.power(); pop('FIZZ! Faster!', H.x, H.z, '#2ff3ff', 28); burst(20, H.x, H.z, H.R, 5); }
+  else if (ev.e === 'clock') { Snd.power(); pop('+6 s', H.x, H.z, '#ffd84a', 30); GUI.bump($('time')); }
+  else if (ev.e === 'win') { Snd.win(); haptic('success'); burst(90, H.x, H.z, H.R * 1.3, 9 + H.R * 2); endT = 1.7; lift(); GUI.banner.clear(); GUI.announce({ title: 'All gone!', ms: 1300 }); }
+  else if (ev.e === 'lose') { Snd.lose(); haptic('fail'); endT = 1.1; lift(); GUI.banner.clear(); GUI.announce({ title: "Time's up!", ms: 900 }); }
+}
+const FOOD = { 2: 'Now eat balls, presents and stools', 3: 'Now eat chairs, lamps and speakers', 4: 'Now eat tables, barrels and palms', 5: 'Now eat sofas and popcorn carts', 6: 'Now eat the van and the bouncy castle', 7: 'Now eat the DJ booth!' };
+
+/* ---------- loop ---------- */
+let state = 'menu', last = performance.now(), endT = 0, stage = 0, slow = 0, seen = 0; const perf = { js: 0, n: 0, dt: [] };
+function frame(now) {
+  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const dt = Math.min(.05, Math.max(.001, raw)), t0 = performance.now();
+  if (state === 'pause') return;
+  if (state === 'play') {
+    let ix = inp.x, iz = inp.z; const K = inp.keys; if (inp.id === null) { ix = (K.arrowright || K.d ? 1 : 0) - (K.arrowleft || K.a ? 1 : 0); iz = (K.arrowdown || K.s ? 1 : 0) - (K.arrowup || K.w ? 1 : 0); if (ix || iz) $('hint').classList.remove('on'); }
+    if (window.__HH && window.__HH.bot) { const b = window.__HH.bot(run); ix = b[0]; iz = b[1]; }
+    const n = dt > .02 ? 2 : 1, wt = endT > 0 && run.over === 'win' ? .55 : 1; for (let i = 0; i < n; i++) run.step(dt / n * wt * window.__HH.rate, ix, iz);
+    for (const e of run.events) react(e); run.events.length = 0; hud(); Snd.beat(run.left < 10);
+    if (endT > 0 && (endT -= dt) <= 0) { endT = 0; run.over === 'win' ? win() : fail(); }
+    // steady frame rate first: a slow phone gets fewer pixels, not fewer frames
+    if (raw < .2) { slow += ((raw > .0215 ? 1 : 0) - slow) * .03; if (++seen > 60 && slow > .45 && ratio > 1) { ratio = Math.max(1, ratio - .25); resize(); slow = 0; seen = 0; } }
+  }
+  const H = run.hole, R = H.R; U.t.value += dt; U.hole.value.set(H.x, H.z, R, R * 2.6 + 1);
+  juiceE *= Math.exp(-dt * 7); holeG.position.set(H.x, 0, H.z); const gulp = 1 + juiceE * .07; lip.scale.set(R * gulp, R, R * gulp); ghost.scale.set(R, 1, R); shaft.scale.set(R, R * 2.6 + 1, R); floorD.scale.setScalar(R); floorD.position.y = -(R * 2.6 + .98);
+  const es = R * .62 + .2; eyes.scale.set(es, es, es); eyes.position.z = -R + es * .98; blink -= dt; if (blink < -.13) blink = 1.6 + Math.random() * 3; const l = Math.hypot(H.vx, H.vz) || 1, f = Math.min(1, l / 2); eyes.children.forEach((e, i) => { e.scale.set(1 + juiceE * .12, (blink < 0 ? .12 : 1) + juiceE * .2, 1); pup[i].position.set(H.vx / l * .1 * f, .13, .11 + H.vz / l * .07 * f); });
+  if (waveT > 0) { waveT -= dt * 1.5; wave.visible = waveT > 0; const s = R * (1 + (1 - waveT) * 2.6); wave.position.x = H.x; wave.position.z = H.z; wave.scale.set(s, 1, s); wave.material.opacity = Math.max(0, waveT) * .9; }
+  drawItems(); placeCamera(dt);
+  // pointer to the next goal when it is off the screen
+  arrow.visible = false; if (state === 'play' && !run.over) { const T = run.target(); if (T) { const dx = T.x - H.x, dz = T.z - H.z, d = Math.hypot(dx, dz); if (d > cam.d * .3) { arrow.visible = true; const a = R * 1.45 + .4 + Math.sin(U.t.value * 7) * .08 * R; arrow.position.set(H.x + dx / d * a, .1, H.z + dz / d * a); arrow.rotation.y = Math.atan2(dx, dz); arrow.scale.setScalar(.8 + R * .7); } } }
+  if (confLive > 0) { confLive -= dt; for (let i = 0; i < NC; i++) { const p = cp[i]; if (p.l <= 0) { conf.setMatrixAt(i, HIDE); continue; } p.l -= dt; p.vy -= 14 * dt; p.x += p.vx * dt; p.y = Math.max(.05, p.y + p.vy * dt); p.z += p.vz * dt; p.r += dt * 9; O.position.set(p.x, p.y, p.z); O.rotation.set(p.r, p.r * .7, 0); O.scale.setScalar(p.s * Math.min(1, p.l * 4)); O.updateMatrix(); conf.setMatrixAt(i, O.matrix); } conf.instanceMatrix.needsUpdate = true; } conf.visible = confLive > 0;
+  const t1 = performance.now(); renderer.render(scene, camera); perf.sim = (perf.sim || 0) + t1 - t0; perf.js += performance.now() - t0; perf.n++; perf.dt.push(raw * 1000); if (perf.dt.length > 9000) perf.dt.length = 0;
+}
+
+/* ---------- flow ---------- */
+const prog = () => store.get('hh_prog', { stage: 1, stars: [] }); let reported = 0;
+function show(id) { document.querySelectorAll('.overlay').forEach(o => o.classList.remove('show')); if (id) $(id).classList.add('show'); }
+function begin(n) {
+  stage = n; load(n); buildGoals(); hud(); state = 'play'; endT = 0; lift(); show(null); last = performance.now(); seen = 0; slow = 0; waveT = 0; stuckTip = 0; reported = 0; GUI.banner.clear(); $('hint').classList.toggle('on', true);
+  GUI.announce({ kicker: 'Stage ' + (n + 1), title: HH.STAGES[n].name, ms: 1300 });
+  if (HH.STAGES[n].more && HH.STAGES[n].more.cactus && !store.get('hh_cactus', 0)) { store.set('hh_cactus', 1); GUI.banner({ kicker: 'New', title: 'Mind the cactus!', sub: 'Swallow one and you lose 4 seconds', tone: 'foe', ms: 2600 }); }
+}
+function menu() { const p = prog(); stage = clamp(p.stage, 1, HH.STAGES.length) - 1; paintStages(); state = 'menu'; show('startOv'); }
+function paintStages() { const p = prog(); $('stages').innerHTML = HH.STAGES.map((s, i) => `<button type="button" class="${i === stage ? 'on' : ''}" ${i + 1 > p.stage ? 'disabled' : ''} aria-label="Stage ${i + 1}, ${s.name}">${i + 1}<span class="s">${GUI.ki('star').repeat(p.stars[i] || 0)}</span></button>`).join(''); [...$('stages').children].forEach((b, i) => b.onclick = () => { stage = i; paintStages(); }); $('playBtn').textContent = 'PLAY STAGE ' + (stage + 1); }
+function report(won, stars) { try { window.NA && NA.reportRun && NA.reportRun({ game: ID, score: run.score, stars, level: stage + 1, durationMs: Math.round((run.t - reported) * 1000), won, extra: { size: run.size, eaten: run.eaten } }); } catch (e) {} }
+function win() {
+  state = 'over'; const st = run.stars(), left = Math.floor(run.left), p = prog(); run.score += left * 20; p.stars[stage] = Math.max(p.stars[stage] || 0, st); p.stage = Math.max(p.stage, Math.min(HH.STAGES.length, stage + 2)); store.set('hh_prog', p); report(true, st);
+  $('winStars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st); $('stScore').textContent = run.score.toLocaleString(); $('stTime').textContent = left; const t3 = HH.STAGES[stage].tl[1];
+  $('winTag').textContent = `You swallowed ${run.eaten} ${run.eaten === 1 ? 'thing' : 'things'}.` + (st < 3 ? ` Finish with ${t3} seconds left for three stars.` : ''); $('nextBtn').textContent = stage + 1 < HH.STAGES.length ? 'NEXT STAGE' : 'ALL STAGES'; show('winOv');
+}
+function fail() { state = 'over'; const g = run.goals.filter(q => q.got < q.need); $('failTag').textContent = 'Still to eat: ' + g.map(q => (q.need - q.got) + ' ' + HH.KINDS[q.k].n.toLowerCase()).join(', ') + '.'; $('moreBtn').style.display = run.extra ? 'none' : ''; $('moreBtn').disabled = false; show('failOv'); }
+const giveUp = () => { if (!run.over || run.over !== 'lose' || run.told) return; run.told = 1; report(false, 0); };
+addEventListener('pagehide', giveUp); $('playBtn').onclick = () => begin(stage); $('nextBtn').onclick = () => { stage + 1 < HH.STAGES.length ? begin(stage + 1) : menu(); }; $('againBtn').onclick = () => begin(stage);
+$('retryBtn').onclick = () => { giveUp(); begin(stage); }; $('restartBtn').onclick = () => begin(stage); $('menuBtn').onclick = () => { GUI.banner.clear(); menu(); };
+$('moreBtn').onclick = async () => { $('moreBtn').disabled = true; let ok = true; try { if (window.NA && NA.rewarded) ok = await NA.rewarded('revive'); } catch (e) {} if (!ok) { $('moreBtn').disabled = false; return; } run.extra = 1; run.addTime(20); state = 'play'; show(null); last = performance.now(); };
+function pause() { if (state !== 'play' || run.over) return; state = 'pause'; lift(); $('pauseTag').textContent = 'Stage ' + (stage + 1) + ': ' + HH.STAGES[stage].name; show('pauseOv'); }
+$('pauseBtn').onclick = pause; $('resumeBtn').onclick = () => { state = 'play'; last = performance.now(); show(null); }; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+window.__HH = { get run() { return run; }, get state() { return state; }, get ratio() { return ratio; }, begin, perf, info: renderer.info, bot: null, rate: 1, pics };
+let booted; addEventListener("DOMContentLoaded", boot); if (document.readyState !== "loading") boot();
+function boot() { if (booted || !window.GUI) return; booted = 1; photos(); resize(); load(0); menu(); requestAnimationFrame(frame); }
+</script>
+<script src="ui/ui.js"></script>
+<script src="ui/game.js"></script>
+<script>GUI.sound(document.getElementById('sndBtn')); if (window.UI && UI.game) UI.game('#ff7ad0', '#b8287f');</script>
+<script src="lobby.js"></script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Block Party</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#1a0830">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body { height: 100%; background: #1a0830; color: #fff; overflow: hidden; touch-action: none; overscroll-behavior: none; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); background: radial-gradient(110% 45% at 50% 0, #5b1f86, transparent 75%), linear-gradient(#2a0e4e, #1a0830); }
+  #pace { flex: none; height: 20px; text-align: center; font: 700 13px/20px Rubik, system-ui, sans-serif; color: #e4d8ff; }
+  #play { flex: 1; position: relative; min-height: 0; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .overlay { display: none; } .overlay.show { display: flex; }
+  #floorDemo { display: grid; grid-template-columns: repeat(5, 34px); gap: 5px; justify-content: center; margin: 10px 0 14px; }
+  #floorDemo i { width: 34px; height: 34px; border-radius: 9px; background: #4a2382; }
+  #floorDemo i.g { background: radial-gradient(circle at 50% 50%, var(--c) 0 13px, transparent 14px), #6b2bd9; }
+  #levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 4px 0 14px; }
+  #levels button { min-height: 52px; border: 3px solid #2a0e3f; border-radius: 14px; color: #fff; background: #6b2bd9; box-shadow: 0 4px 0 #2a0e3f; font: 400 20px/1 'Lilita One', sans-serif; padding: 4px 0; }
+  #levels button small { display: block; height: 13px; margin-top: 3px; } #levels button small img { width: 13px; height: 13px; vertical-align: top; }
+  #levels button.now { background: #e89a00; } #levels button:disabled { opacity: .4; }
+  .big { font: 400 46px/1 'Lilita One', sans-serif; color: #ffd84a; margin: 4px 0 8px; }
+</style>
+<script src="progression.js"></script>
+<script>window.__naT0=performance.now();window.__naReport=function(o){try{if(window.NA&&NA.reportRun){o.durationMs=Math.round(performance.now()-window.__naT0);NA.reportRun(o);}}catch(e){}window.__naT0=performance.now();};</script>
+<link rel="stylesheet" href="ui/ui.css">
+<link rel="stylesheet" href="ui/game.css">
+</head>
+<body>
+<div id="app">
+  <header class="g-hud" id="top">
+    <div class="g-l"><button class="g-ib" id="pauseBtn" aria-label="Pause"><i class="g-pause"></i></button><button class="g-ib" id="sndBtn" aria-label="Sound"></button></div>
+    <div class="g-c"><div class="g-title" id="ttl">LEVEL 1</div><div class="g-title white" id="goal"></div></div>
+    <div class="g-r"><button class="g-ib" id="resetBtn" aria-label="Start again"><img class="ki" src="ui/kit/replay.webp" alt=""></button></div>
+  </header>
+  <div id="pace"></div>
+  <div id="play"><canvas id="cv"></canvas></div>
+</div>
+
+<div id="startOv" class="overlay show"><div class="card">
+  <div class="logo">BLOCK<span>PARTY</span></div>
+  <div id="floorDemo" aria-hidden="true"></div>
+  <div class="u-line">Fill a row or column and everybody dances!</div>
+  <button class="btn" id="playBtn">PLAY LEVEL 1</button>
+  <button class="btn alt" id="endlessBtn">ENDLESS</button>
+  <button class="btn alt" id="levelsBtn">LEVELS</button>
+</div></div>
+
+<div id="levelsOv" class="overlay"><div class="card">
+  <div class="hd">LEVELS</div>
+  <div id="levels"></div>
+  <button class="btn" id="levelsBack" data-close>BACK</button>
+</div></div>
+
+<div id="pauseOv" class="overlay"><div class="card">
+  <div class="hd">PAUSED</div>
+  <div class="tag" id="pauseTag"></div>
+  <button class="btn" id="resumeBtn">RESUME</button>
+  <button class="btn alt" id="restartBtn">RESTART</button>
+</div></div>
+
+<div id="winOv" class="overlay"><div class="card">
+  <div class="hd">PARTY ON!</div>
+  <div class="stars" id="winStars"></div>
+  <div class="tag" id="winTag"></div>
+  <button class="btn" id="nextBtn">NEXT LEVEL</button>
+  <button class="btn alt" id="replayBtn">REPLAY</button>
+</div></div>
+
+<div id="failOv" class="overlay"><div class="card">
+  <div class="hd">NO ROOM!</div>
+  <div class="tag" id="failTag"></div>
+  <button class="btn ad" id="reviveBtn">3 SMALL SHAPES<small>Watch an ad to keep going</small></button>
+  <button class="btn" id="retryBtn">TRY AGAIN</button>
+</div></div>
+
+<div id="resultOv" class="overlay"><div class="card">
+  <div class="hd" id="resHd">GREAT PARTY!</div>
+  <div class="big" id="resScore"></div>
+  <div class="tag" id="resTag"></div>
+  <button class="btn" id="againBtn">PLAY AGAIN</button>
+</div></div>
+
+<script src="ui/ui.js"></script>
+<script src="ui/game.js"></script>
+<script>GUI.sound(document.getElementById('sndBtn'));</script>
+<script src="block-party/rules.js"></script>
+<script src="block-party/game.js"></script>
+<script src="ui/tutorial.js"></script>
+<script src="lobby.js"></script>
+</body>
+</html>

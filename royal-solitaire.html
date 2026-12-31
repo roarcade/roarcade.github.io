@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Royal Solitaire</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#1a0830">
+<link rel="stylesheet" href="ui/ui.css">
+<link rel="stylesheet" href="ui/game.css">
+<link rel="stylesheet" href="royal-solitaire/game.css">
+<script src="progression.js"></script>
+</head>
+<body>
+<div id="app">
+  <header class="g-hud" id="top">
+    <div class="g-l"><button class="g-ib" id="pauseBtn" aria-label="Pause"><i class="g-pause"></i></button><button class="g-ib" id="sndBtn" aria-label="Sound"></button></div>
+    <div class="g-c"><div class="g-title" id="lvl">LEVEL 1</div><div class="g-sub" id="left"></div></div>
+    <div class="g-r"><div class="g-score" id="score">0</div></div>
+  </header>
+  <div id="streak" aria-live="off"><span id="stN"></span><div id="pips"></div><span id="gift"></span></div>
+  <main id="table"></main>
+  <div id="coach" hidden></div>
+  <button class="g-ib" id="undoBtn" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5 4 10l5 5"/><path d="M4 10h10a5 5 0 0 1 0 10h-3"/></svg><b id="undoN">3</b></button>
+  <button id="pileBtn" aria-label="Draw a card"><b id="pileN"></b></button>
+  <button id="wildBtn" aria-label="Wild card"><span class="wf">WILD</span><b id="wildN"></b></button>
+</div>
+
+<div id="startOv" class="overlay show"><div class="card">
+  <div class="logo">ROYAL SOLITAIRE</div>
+  <div class="rs-line">Tap a card one higher or one lower.<br>Keep the streak going!</div>
+  <div id="levels"></div>
+  <button class="btn" id="playBtn">PLAY LEVEL 1</button>
+</div></div>
+
+<div id="pauseOv" class="overlay"><div class="card">
+  <div class="hd">PAUSED</div>
+  <ul class="goals" id="pauseGoals"></ul>
+  <button class="btn" id="resumeBtn">RESUME</button>
+  <button class="btn alt" id="restartBtn">RESTART LEVEL</button>
+  <button class="btn alt" id="mapBtn">LEVELS</button>
+</div></div>
+
+<div id="winOv" class="overlay"><div class="card">
+  <div class="hd">TABLE CLEARED!</div>
+  <div class="stars" id="winStars"></div>
+  <div class="rs-big" id="winScore"></div>
+  <ul class="goals" id="winGoals"></ul>
+  <button class="btn" id="nextBtn">NEXT LEVEL</button>
+  <button class="btn alt" id="replayBtn">REPLAY</button>
+</div></div>
+
+<div id="failOv" class="overlay"><div class="card">
+  <div class="hd">SO CLOSE!</div>
+  <div class="rs-big" id="failBig"></div>
+  <div class="rs-line" id="failTxt"></div>
+  <button class="btn ad" id="fiveBtn">FIVE MORE CARDS</button>
+  <button class="btn" id="failUndo">UNDO</button>
+  <button class="btn" id="againBtn">TRY AGAIN</button>
+</div></div>
+
+<script src="royal-solitaire/levels.js"></script>
+<script src="royal-solitaire/engine.js"></script>
+<script src="ui/ui.js"></script>
+<script src="ui/game.js"></script>
+<script src="royal-solitaire/game.js"></script>
+<script src="lobby.js"></script>
+</body>
+</html>

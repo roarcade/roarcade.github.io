@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Party Cleanup</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#0b0420">
+<style>
+  :root { --bg: #1a0830; --muted: #cbbcf0; --pink: #ff3dbb; --gold: #ffd84a; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { height: 100%; background: var(--bg); color: #fff; font-family: Rubik, system-ui, sans-serif; overflow: hidden; touch-action: none; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; max-width: 520px; margin: 0 auto; padding-bottom: calc(env(safe-area-inset-bottom) + 10px); --accent: #2fcf5b; --accent-deep: #14803a; }
+  #bar { margin: 2px 16px 8px; flex: none; }
+  #stage { flex: 1; min-height: 0; position: relative; }
+  #room { position: absolute; left: 8px; right: 8px; top: 0; border-radius: 18px; overflow: hidden; border: 3px solid #2a0e3f; box-shadow: 0 0 0 3px #6b2bd9; background-size: cover; background-position: 50% 100%; }
+  #dust { position: absolute; inset: 0; background: #2b1c3c; opacity: .55; transition: opacity .5s; }
+  #tray { position: absolute; left: 8px; right: 8px; bottom: 0; display: flex; padding: 5px; border-radius: 16px; background: #3d1a75; border: 3px solid #2a0e3f; box-shadow: 0 0 0 3px #ffd84a, inset 0 3px 0 rgba(0,0,0,.35); }
+  #tray i { flex: 1; margin: 0 2px; border-radius: 10px; background: #2a0f55; box-shadow: inset 0 3px 0 rgba(0,0,0,.35); }
+  #tray.warn { box-shadow: 0 0 0 3px #ff3b5c, 0 0 16px 4px rgba(255,59,92,.8), inset 0 3px 0 rgba(0,0,0,.35); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #tip { position: absolute; z-index: 3; left: 50%; top: 12px; transform: translateX(-50%); }
+  #tip:empty { display: none !important; }
+  #tools { flex: none; display: flex; gap: 10px; padding: 14px 12px 6px; }
+  .tool { position: relative; flex: 1; min-height: 54px; border: 3px solid #2a0e3f; border-radius: 16px; color: #fff; cursor: pointer; background: linear-gradient(#b98aff, #8a4bf0 50%, #6b2bd9); box-shadow: 0 4px 0 #3a1580, 0 4px 0 3px #2a0e3f;
+    font: 400 17px/1 'Lilita One', Rubik, sans-serif; -webkit-text-stroke: 4px #2a0e3f; paint-order: stroke fill; touch-action: manipulation; }
+  .tool:active { transform: translateY(3px); box-shadow: 0 1px 0 #3a1580, 0 1px 0 3px #2a0e3f; }
+  .tool.off { opacity: .5; }
+  .tool b { position: absolute; top: -9px; right: -4px; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 13px; display: grid; place-items: center; font-weight: 400; font-size: 15px; background: #6b2bd9; border: 3px solid #2a0e3f; }
+  .tool.ad b { background: #2fcf5b; }
+  .tool.ad b img { width: 22px; height: 22px; display: block; }
+  .overlay { position: fixed; inset: 0; display: none; }
+  .overlay.show { display: flex; }
+  .hero { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 216px; margin: 4px auto 14px; }
+  .hero img { width: 66px; height: 66px; }
+  .say { font: 400 19px/1.2 'Lilita One', Rubik, sans-serif; margin: 0 0 16px; -webkit-text-stroke: 4px #2a0e3f; paint-order: stroke fill; }
+  .after { width: 100%; height: min(210px, 24vh); border-radius: 16px; border: 4px solid #2a0e3f; box-shadow: 0 0 0 3px #ffd84a; background-size: cover; background-position: 50% 18%; margin: 0 0 12px; }
+  .btn.adb img { width: 30px; height: 30px; vertical-align: -6px; }
+  .btn.adb { --f1: #a8f59a !important; --f2: #2fcf5b !important; --f3: #17a344 !important; }
+</style>
+<script src="progression.js"></script>
+<link rel="stylesheet" href="ui/ui.css">
+<link rel="stylesheet" href="ui/game.css">
+</head>
+<body>
+<div id="app">
+  <header class="g-hud">
+    <div class="g-l"><button class="g-ib" id="pauseBtn" aria-label="Pause"><i class="g-pause"></i></button><button class="g-ib" id="sndBtn" aria-label="Sound"></button></div>
+    <div class="g-c"><div class="g-title" id="lvl">LEVEL 1</div><div class="g-sub" id="roomName"></div></div>
+    <div class="g-r"><button class="g-ib" id="resetBtn" aria-label="Restart level"><img class="ki" src="ui/kit/replay.webp" alt=""></button></div>
+  </header>
+  <div id="bar" class="g-meter"><i id="fill"></i></div>
+  <div id="stage">
+    <div id="room"><div id="dust"></div></div>
+    <div id="tray"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <canvas id="cv"></canvas>
+    <div id="tip" class="g-strip"></div>
+  </div>
+  <div id="tools">
+    <button class="tool" id="undoBtn">Undo<b>3</b></button>
+    <button class="tool" id="backBtn">Put 3 back<b>1</b></button>
+    <button class="tool" id="mixBtn">Shuffle<b>1</b></button>
+  </div>
+</div>
+
+<div id="startOv" class="overlay show"><div class="card">
+  <div class="logo">PARTY<span>CLEANUP</span></div>
+  <div class="hero" id="hero"></div>
+  <div class="say">Tap three of the same item to tidy them away</div>
+  <button class="btn" id="playBtn">PLAY LEVEL 1</button>
+</div></div>
+
+<div id="pauseOv" class="overlay"><div class="card">
+  <div class="hd">PAUSED</div>
+  <div class="tag" id="pauseTag"></div>
+  <button class="btn" id="resumeBtn">RESUME</button>
+  <button class="btn alt" id="restartBtn">RESTART LEVEL</button>
+</div></div>
+
+<div id="winOv" class="overlay"><div class="card">
+  <div class="hd">ALL CLEAN!</div>
+  <div class="stars" id="winStars"></div>
+  <div class="after" id="after"></div>
+  <div class="tag" id="winTag"></div>
+  <button class="btn" id="nextBtn">NEXT LEVEL</button>
+  <button class="btn alt" id="replayBtn">REPLAY</button>
+</div></div>
+
+<div id="failOv" class="overlay"><div class="card">
+  <div class="hd">TRAY FULL</div>
+  <div class="tag" id="failTag"></div>
+  <button class="btn adb" id="saveBtn"><img src="ui/kit/ad.webp" alt="Watch an ad:"> PUT 3 BACK</button>
+  <button class="btn" id="retryBtn">TRY AGAIN</button>
+</div></div>
+
+<script src="party-cleanup/rules.js"></script>
+<script src="party-cleanup/look.js"></script>
+<script>
+const $ = id => document.getElementById(id), P = PCRules, LOOK = PCLook;
+const NAx = window.NA || { reportRun() {}, rewarded: () => Promise.resolve(true), haptic() {} };
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+const prog = () => { const p = store.get('pc_prog', null); return p && p.level ? p : { level: 1, best: 0, stars: {} }; };
+const roomOf = n => LOOK.rooms[Math.floor((n - 1) / 4) % LOOK.rooms.length];
+
+/* ---------- state ----------
+   pile: items still in the room. tray: items in the tray, in order; ones being cleared stay until their pop is drawn. */
+let level = 1, attempt = 0, cap = 4, total = 0, pile = [], tray = [], hist = [], uses, helped, saved, state = 'menu', queued = null, t0 = 0, busyAd = false, lossOpen = false;
+let parts = [], coach = 0, coachType = -1;
+const held = () => tray.filter(i => !i.clear);
+const FREE_USES = { undo: 3, back: 1, mix: 1 };
+
+function start(n, again) {
+  settleLoss();
+  attempt = again ? attempt + 1 : 0; level = n;
+  const L = P.level(n, attempt); cap = L.cap; pile = L.pile; total = pile.length; tray = []; hist = []; parts = []; queued = null;
+  uses = { ...FREE_USES }; helped = 0; saved = false; busyAd = false; state = 'play'; t0 = performance.now();
+  const room = roomOf(n);
+  $('lvl').textContent = 'LEVEL ' + n; $('roomName').textContent = room.name; $('room').style.backgroundImage = `url("${room.src}")`;
+  ['startOv', 'winOv', 'failOv', 'pauseOv'].forEach(o => $(o).classList.remove('show'));
+  layout();
+  pile.forEach(i => { const p = home(i); i.px = p.x; i.py = p.y - (CALM ? 0 : 260 + Math.random() * 200); i.ps = 1; i.wait = CALM ? 0 : i.z / total * .35; });
+  coach = n === 1 ? 1 : 0; coachType = -1;
+  if (coach) { const f = pile.filter(i => P.isFree(i, pile)); coachType = (f.find(i => f.filter(j => j.type === i.type).length >= 3) || f[0]).type; }
+  refresh(); teach();
+}
+function refresh() {
+  pile.forEach(i => i.free = P.isFree(i, pile));
+  const left = pile.length / total, h = held().length;
+  $('fill').style.width = 100 * (1 - left) + '%'; $('dust').style.opacity = left * .55;
+  $('tray').classList.toggle('warn', h >= 5);
+  tool('undoBtn', 'undo', hist.length); tool('backBtn', 'back', h); tool('mixBtn', 'mix', pile.length);
+  wake();
+}
+function tool(id, k, can) {
+  const b = $(id); b.classList.toggle('off', !can || state !== 'play'); b.classList.toggle('ad', !uses[k]);
+  b.lastElementChild.innerHTML = uses[k] || '<img src="ui/kit/ad.webp" alt="Watch an ad">';
+}
+function teach() {
+  const say = t => $('tip').textContent = t;
+  if (level === 1) say(coach === 1 ? 'Tap the glowing item' : coach === 2 ? 'Now its twin' : coach === 3 ? 'One more: three clear!' : pile.length > 3 ? 'Clear the whole room' : '');
+  else if (level === 2 && hist.length < 2 && pile.length > total - 3) say('Dark items are stuck: clear the top first');
+  else if (level === 3 && pile.length > total - 4) say('Seven in the tray and you lose');
+  else say('');
+}
+
+/* ---------- moves ---------- */
+function take(it) {
+  if (tray.length >= P.SLOTS) { queued = it; return; }    // a clear is still being drawn: play the tap right after it
+  pile.splice(pile.indexOf(it), 1); it.wait = 0; it.moving = true;
+  const h = tray.map(i => i.clear ? -1 : i.type); tray.splice(P.slotFor(h, it.type), 0, it); hist.push(it);
+  const same = tray.filter(i => !i.clear && i.type === it.type);
+  sfx(380 + same.length * 110, .07); NAx.haptic('light');
+  if (coach && coach < 4) { if (it.type === coachType) coach++; else { coach = 4; } }
+  if (same.length === 3) { same.forEach(i => { i.clear = true; hist.splice(hist.indexOf(i), 1); }); }
+  refresh(); teach();
+  if (held().length >= P.SLOTS) lose();
+}
+function undo() { const it = hist.pop(); tray.splice(tray.indexOf(it), 1); giveBack(it); }
+function giveBack(it) { it.moving = true; pile.push(it); pile.sort((a, b) => a.z - b.z); sfx(300, .08); }
+function putBack() { // loners first, then the newest, so pairs you have built stay
+  const h = held(), n = t => h.filter(i => i.type === t).length;
+  h.map((i, k) => [n(i.type) * 100 - hist.indexOf(i), i]).sort((a, b) => a[0] - b[0]).slice(0, 3).forEach(([, i]) => { tray.splice(tray.indexOf(i), 1); hist.splice(hist.indexOf(i), 1); giveBack(i); });
+}
+function mix() {
+  const ok = P.shuffle(pile, held().map(i => i.type), cap, Math.random);
+  if (ok) pile.forEach(i => { const p = home(i); if (!CALM) { i.px = p.x + (Math.random() - .5) * 150; i.py = p.y + (Math.random() - .5) * 150; i.moving = true; } });
+  return !!ok;
+}
+function use(k) {
+  if (state !== 'play' || busyAd) return;
+  const h = held().length;
+  if (k === 'undo' ? !hist.length : k === 'back' ? !h : !pile.length) return note(k === 'mix' ? 'Nothing to shuffle' : 'The tray is empty');
+  if (k === 'mix' && h === 6 && new Set(held().map(i => i.type)).size === 6) return note('Tray too full. Put 3 back first');
+  const go = () => {
+    queued = null;
+    if (k === 'undo') undo(); else if (k === 'back') { putBack(); helped++; } else { mix(); helped++; sfx(240, .25); }
+    if (coach) coach = 4;
+    NAx.haptic('medium'); refresh(); teach();
+  };
+  if (uses[k]) { uses[k]--; return go(); }
+  ad(go);
+}
+function ad(go) {
+  busyAd = true; const lv = level, at = attempt;
+  NAx.rewarded('refill').then(ok => { busyAd = false; if (lv !== level || at !== attempt) return; if (ok) go(); else note('No more helpers today'); });
+}
+function note(t) { if (window.GUI) GUI.banner({ title: t, ms: 1300, group: 'note' }); }
+
+function lose() {
+  state = 'over'; lossOpen = true; queued = null; sfx(150, .4, 'sawtooth'); NAx.haptic('fail'); refresh();
+  $('failTag').textContent = `${pile.length} items were still on the floor`;
+  $('saveBtn').style.display = saved ? 'none' : '';
+  setTimeout(() => { if (lossOpen) $('failOv').classList.add('show'); }, 550);
+}
+function settleLoss() { if (!lossOpen) return; lossOpen = false; report(false, 0); }   // counted once, when the player moves on
+function report(won, stars) { try { NAx.reportRun({ game: 'party-cleanup', score: (total - pile.length) * 10, stars, level, won, durationMs: Math.round(performance.now() - t0), extra: { helpers: helped } }); } catch (e) {} }
+function win() {
+  state = 'over';
+  const st = Math.max(1, 3 - helped), p = prog();
+  p.stars[level] = Math.max(p.stars[level] || 0, st); p.level = Math.max(p.level, level + 1); p.best = Math.max(p.best || 0, level); store.set('pc_prog', p);
+  report(true, st);
+  $('winStars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st);
+  $('after').style.backgroundImage = `url("${roomOf(level).src}")`;
+  $('winTag').textContent = level % 4 ? `${total} items tidied away` : level === P.LEVELS ? 'Every room is clean! Extra levels are next.' : `${roomOf(level).name} finished. A new room is next!`;
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sfx(f, .16), i * 100)); NAx.haptic('success');
+  const lv = level; setTimeout(() => { if (state === 'over' && lv === level) $('winOv').classList.add('show'); }, 1100);   // a moment to see the clean room
+}
+
+/* ---------- layout and drawing ---------- */
+const cv = $('cv'), ctx = cv.getContext('2d');
+let VW = 0, VH = 0, dpr = 1, sc = 1, ox = 0, oy = 0, ts = 50, trayY = 0, awake = 0, last = 0, raf = 0;
+const IMG = LOOK.items.map(i => { const im = new Image(); im.onload = () => { sprites(); wake(); }; im.src = i.src; return im; });
+let SPR = [], DIM = [];
+function layout() {
+  const r = $('stage').getBoundingClientRect(); VW = r.width; VH = r.height; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = VW * dpr; cv.height = VH * dpr;
+  ts = (VW - 32) / P.SLOTS; const th = ts + 16; trayY = VH - th / 2; $('tray').style.height = th + 'px';
+  const rh = VH - th - 14; $('room').style.height = rh + 'px';
+  sc = Math.min((VW - 24) / P.W, (rh - 8) / P.H, 1.25); ox = (VW - P.W * sc) / 2; oy = Math.max(4, (rh - P.H * sc) * .7);
+  sprites(); pile.concat(tray).forEach(i => i.moving = true); wake();
+}
+function sprites() {
+  const d = Math.round(P.SIZE * sc * dpr), pad = Math.round(4 * dpr), n = d + pad * 2;
+  const mk = f => { const c = document.createElement('canvas'); c.width = c.height = n; f(c.getContext('2d')); return c; };
+  const ready = IMG.map(im => im.complete && im.naturalWidth);
+  SPR = IMG.map((im, k) => ready[k] ? mk(g => { // a white sticker edge marks what can be tapped
+    const w = mk(q => { q.drawImage(im, pad, pad, d, d); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, n, n); });
+    for (let a = 0; a < 16; a++) g.drawImage(w, Math.cos(a / 8 * Math.PI) * pad * .75, Math.sin(a / 8 * Math.PI) * pad * .75);
+    g.drawImage(im, pad, pad, d, d);
+  }) : null);
+  DIM = IMG.map((im, k) => ready[k] ? mk(g => { g.drawImage(im, pad, pad, d, d); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(38,20,62,.64)'; g.fillRect(0, 0, n, n); }) : null);
+}
+const home = i => ({ x: ox + i.x * sc, y: oy + i.y * sc });
+const slot = k => ({ x: 16 + ts * (k + .5), y: trayY });
+function wake() { awake = performance.now() + 700; if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+function glide(i, to, s, k) {
+  i.px += (to.x - i.px) * k; i.py += (to.y - i.py) * k; i.ps += (s - i.ps) * k;
+  if (Math.abs(to.x - i.px) + Math.abs(to.y - i.py) < 1.5) { i.px = to.x; i.py = to.y; i.ps = s; i.moving = false; }
+}
+function frame(t) {
+  const dt = Math.min(.05, (t - last) / 1000), k = CALM ? 1 : 1 - Math.exp(-17 * dt); last = t; raf = 0;
+  pile.forEach(i => { if (i.wait > 0) i.wait -= dt; else glide(i, home(i), 1, k); if (i.shake) i.shake = Math.max(0, i.shake - dt); });
+  tray.forEach((i, n) => glide(i, slot(n), ts * .84 / (P.SIZE * sc), k));
+  // three of a kind that have all landed: pop
+  const groups = new Set(tray.filter(i => i.clear).map(i => i.type));
+  groups.forEach(ty => {
+    const g = tray.filter(i => i.clear && i.type === ty).slice(0, 3);
+    if (g.length === 3 && g.every((i, n) => Math.hypot(i.px - slot(tray.indexOf(i)).x, i.py - trayY) < 7)) {
+      tray = tray.filter(i => !g.includes(i)); pop(g);
+    }
+  });
+  if (queued && tray.length < P.SLOTS && state === 'play') { const q = queued; queued = null; if (pile.includes(q) && q.free) take(q); }
+  parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 700 * dt; p.t -= dt; }); parts = parts.filter(p => p.t > 0);
+  draw(t);
+  if (state === 'play' && !pile.length && !tray.length) win();
+  if (parts.length || tray.some(i => i.moving || i.clear) || pile.some(i => i.wait > 0 || i.moving || i.shake) || (coach && coach < 4 && state === 'play')) awake = t + 300;
+  if (t < awake) raf = requestAnimationFrame(frame);
+}
+function pop(g) {
+  sfx(660, .1); setTimeout(() => sfx(990, .14), 70); NAx.haptic('medium');
+  if (!CALM) g.forEach(i => { for (let n = 0; n < 9; n++) { const a = Math.random() * 7, v = 90 + Math.random() * 190; parts.push({ x: i.px, y: i.py, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 130, t: .5 + Math.random() * .3, c: ['#ffd84a', '#ff5cc4', '#2ff3ff', '#fff'][n % 4] }); } });
+}
+function sprite(i, img) {
+  if (!img) return;
+  const w = img.width / dpr * i.ps, sh = i.shake ? Math.sin(i.shake * 60) * 4 : 0, inPile = !i.inTray;
+  ctx.save(); ctx.translate(i.px + sh, i.py); if (inPile) ctx.rotate(i.rot); ctx.drawImage(img, -w / 2, -w / 2, w, w); ctx.restore();
+}
+function draw(t) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, VW, VH);
+  pile.forEach(i => { i.inTray = false; sprite(i, (i.free ? SPR : DIM)[i.type]); });
+  if (coach && coach < 4 && state === 'play') {
+    const i = pile.find(i => i.free && i.type === coachType && !i.moving);
+    if (i) { ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(i.px, i.py, P.SIZE * sc * (.62 + Math.sin(t / 160) * .05), 0, 7); ctx.stroke(); }
+  }
+  tray.forEach(i => { i.inTray = true; sprite(i, SPR[i.type]); });
+  parts.forEach(p => { ctx.globalAlpha = Math.min(1, p.t * 4); ctx.fillStyle = p.c; ctx.fillRect(p.x - 4, p.y - 4, 8, 8); }); ctx.globalAlpha = 1;
+}
+
+/* ---------- input: the open item under the thumb, with a little forgiveness at the edges ---------- */
+cv.addEventListener('pointerdown', e => {
+  if (state !== 'play' || busyAd || queued) return;
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - ox) / sc, y = (e.clientY - r.top - oy) / sc, d = i => Math.hypot(i.x - x, i.y - y);
+  const top = pile.filter(i => d(i) < P.SIZE * .48).pop();
+  if (top && top.free) return take(top);
+  const near = pile.filter(i => i.free && d(i) < P.SIZE * (top ? .55 : .68)).sort((a, b) => d(a) - d(b))[0];
+  if (near) return take(near);
+  if (top) { top.shake = .3; pile.forEach(i => { if (P.covers(i, top)) i.shake = .3; }); sfx(170, .08, 'square'); wake(); }
+});
+addEventListener('resize', layout);
+addEventListener('pagehide', settleLoss);
+
+/* ---------- sound ---------- */
+let AC = null;
+function sfx(f, dur, type = 'triangle') {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain(), n = AC.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(f * (type === 'triangle' ? 1.4 : .6), n + dur);
+    g.gain.setValueAtTime(type === 'triangle' ? .16 : .06, n); g.gain.exponentialRampToValueAtTime(.001, n + dur);
+    o.connect(g).connect(AC.destination); o.start(); o.stop(n + dur);
+  } catch (e) {}
+}
+
+/* ---------- buttons ---------- */
+$('playBtn').onclick = () => start(prog().level);
+$('nextBtn').onclick = () => start(level + 1);
+$('replayBtn').onclick = $('retryBtn').onclick = $('restartBtn').onclick = () => start(level, true);
+$('resetBtn').onclick = () => { if (state === 'play' && !busyAd) start(level, true); };
+$('undoBtn').onclick = () => use('undo'); $('backBtn').onclick = () => use('back'); $('mixBtn').onclick = () => use('mix');
+$('saveBtn').onclick = () => { if (!busyAd) ad(() => { lossOpen = false; saved = true; helped++; state = 'play'; $('failOv').classList.remove('show'); putBack(); refresh(); }); };
+$('pauseBtn').onclick = () => { if (state !== 'play' || busyAd) return; state = 'paused'; $('pauseTag').textContent = `Level ${level} · ${pile.length} items left`; $('pauseOv').classList.add('show'); };
+$('resumeBtn').onclick = () => { state = 'play'; $('pauseOv').classList.remove('show'); refresh(); };
+$('hero').innerHTML = [0, 1, 6, 3, 9, 7].map(i => `<img src="${LOOK.items[i].src}" alt="">`).join('');
+$('playBtn').textContent = 'PLAY LEVEL ' + prog().level;
+{ const r = roomOf(prog().level); level = prog().level; $('lvl').textContent = 'LEVEL ' + level; $('roomName').textContent = r.name; $('room').style.backgroundImage = `url("${r.src}")`; uses = { ...FREE_USES }; layout(); }
+</script>
+<script src="ui/ui.js"></script>
+<script src="ui/game.js"></script>
+<script>GUI.sound(document.getElementById('sndBtn'));</script>
+<script src="ui/tutorial.js"></script>
+<script src="lobby.js"></script>
+</body>
+</html>

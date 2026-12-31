@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Backstage Exit</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#2a1060">
+<script src="progression.js"></script>
+<link rel="stylesheet" href="ui/ui.css">
+<link rel="stylesheet" href="ui/game.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body { height: 100%; background: #2a1060; color: #fff; font-family: var(--font-ui); overflow: hidden; touch-action: none; overscroll-behavior: none; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom, 0px); --accent: #2fcf5b; --accent-deep: #17803a; }
+  #bar { margin: 4px 14px 0; }
+  #bar > b { position: absolute; z-index: 1; top: 3px; bottom: 3px; width: 3px; margin-left: -1px; border-radius: 2px; background: rgba(255, 255, 255, .55); }
+  #bar.low { --accent: #ff3b5c; --accent-deep: #a8102e; }
+  #board { flex: 1; position: relative; min-height: 0; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  body { --g-ban-top: calc(100% - env(safe-area-inset-bottom, 0px) - 84px); }
+  #hand { position: absolute; width: 70px; margin: -4px 0 0 -6px; pointer-events: none; display: none; filter: drop-shadow(0 5px 0 rgba(26, 8, 48, .5)); animation: hand 1.8s ease-in-out infinite; }
+  @keyframes hand { 0% { transform: translate(0, 12px); opacity: 0; } 15% { transform: none; opacity: 1; } 70% { transform: translate(var(--dx), var(--dy)); opacity: 1; } 90%, 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+  .overlay { display: none; } .overlay.show { display: flex; }
+  .bx-hero { display: block; width: 210px; height: 170px; flex: 0 0 auto !important; margin: 0 auto 10px; }
+  .bx-line { font: 400 19px/1.15 var(--font-display); color: #fff; -webkit-text-stroke: 4px var(--plum); paint-order: stroke fill; margin: 2px 0 14px; }
+  .bx-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; }
+  .bx-lv { height: 54px; border: 3px solid var(--plum); border-radius: 14px; padding: 0; color: #fff; font: 400 20px/1 var(--font-display); background: linear-gradient(#b98aff, #8a4bf0 45%, #6b2bd9); box-shadow: 0 4px 0 #3a1580; -webkit-text-stroke: 4px var(--plum); paint-order: stroke fill; }
+  .bx-lv i { display: flex; justify-content: center; height: 14px; margin-top: 3px; } .bx-lv i img { width: 14px; height: 14px; }
+  .bx-lv.now { background: linear-gradient(#fff08a, #ffd84a 45%, #ffb21a); box-shadow: 0 4px 0 #b86a00; }
+  .bx-lv:disabled { opacity: .4; }
+  @media (prefers-reduced-motion: reduce) { #hand { animation-duration: 3s; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="g-hud">
+    <div class="g-l"><button class="g-ib" id="pauseBtn" aria-label="Pause"><i class="g-pause"></i></button><button class="g-ib" id="sndBtn" aria-label="Sound"></button></div>
+    <div class="g-c"><div class="g-title" id="lvl">LEVEL 1</div><div class="g-sub" id="left"></div></div>
+    <div class="g-r"><button class="g-ib" id="resetBtn" aria-label="Restart level"><img class="ki" src="ui/kit/replay.webp" alt=""></button></div>
+  </header>
+  <div id="bar" class="g-meter txt"><i id="fill"></i><b style="left:40%"></b><b style="left:15%"></b><span id="time"></span></div>
+  <div id="board"><canvas id="cv"></canvas><img id="hand" src="ui/kit/hand.webp" alt=""></div>
+</div>
+
+<div id="startOv" class="overlay show"><div class="card">
+  <div class="logo">BACKSTAGE<span>EXIT</span></div>
+  <svg class="bx-hero" viewBox="0 0 210 170" aria-hidden="true">
+    <rect x="13" y="18" width="184" height="140" rx="14" fill="#2a0e3f"/><rect x="27" y="32" width="156" height="112" rx="5" fill="#43207e"/>
+    <rect x="183" y="36" width="15" height="50" rx="4" fill="#ff4fb8"/><rect x="36" y="17" width="56" height="15" rx="4" fill="#ffcf2e"/>
+    <path d="M112 38h48a6 6 0 0 1 6 6v36a6 6 0 0 1-6 6h-48a6 6 0 0 1-6-6V44a6 6 0 0 1 6-6z" fill="#ff4fb8" stroke="#2a0e3f" stroke-width="4"/>
+    <path d="M44 62h36a6 6 0 0 1 6 6v64a6 6 0 0 1-6 6H44a6 6 0 0 1-6-6V68a6 6 0 0 1 6-6z" fill="#ffcf2e" stroke="#2a0e3f" stroke-width="4"/>
+    <path d="M102 100h66a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6h-66a6 6 0 0 1-6-6v-26a6 6 0 0 1 6-6z" fill="#3aa2ff" stroke="#2a0e3f" stroke-width="4"/>
+    <path d="M126 62h24m-9-9 10 9-10 9M62 112V88m-9 9 9-10 9 10" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div class="bx-line">Slide each case out through its door</div>
+  <button class="btn" id="playBtn">PLAY</button>
+  <button class="btn alt" id="startLevels">LEVELS</button>
+</div></div>
+
+<div id="pauseOv" class="overlay"><div class="card">
+  <div class="hd">PAUSED</div>
+  <div class="tag" id="pauseTag"></div>
+  <button class="btn" id="resumeBtn">RESUME</button>
+  <button class="btn alt" id="restartBtn">RESTART</button>
+  <button class="btn alt" id="pauseLevels">LEVELS</button>
+</div></div>
+
+<div id="levelsOv" class="overlay"><div class="card">
+  <div class="hd">LEVELS</div>
+  <div class="bx-grid" id="grid"></div>
+  <button type="button" class="xbtn" id="levelsClose">Close</button>
+</div></div>
+
+<div id="winOv" class="overlay"><div class="card">
+  <div class="hd">SHOWTIME!</div>
+  <div class="stars" id="winStars"></div>
+  <div class="tag" id="winTag"></div>
+  <button class="btn" id="nextBtn">NEXT LEVEL</button>
+  <button class="btn alt" id="replayBtn">REPLAY</button>
+</div></div>
+
+<div id="failOv" class="overlay"><div class="card">
+  <div class="hd">TIME'S UP</div>
+  <div class="tag" id="failTag"></div>
+  <button class="btn" id="retryBtn">TRY AGAIN</button>
+  <button class="btn ad" id="moreBtn">+30 SECONDS<small>Watch an ad</small></button>
+</div></div>
+
+<script src="backstage-exit/rules.js"></script>
+<script src="backstage-exit/levels.js"></script>
+<script>
+const GAME = 'backstage-exit', $ = id => document.getElementById(id), NAx = window.NA || null, LEVELS = BXLevels;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+const prog = () => { const p = store.get('bx_prog', null); return p && p.level ? p : { level: 1, best: 0, stars: {} }; };
+const calm = () => (NAx && NAx.settings && NAx.settings.reducedMotion) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const buzz = k => { try { NAx && NAx.haptic && NAx.haptic(k); } catch (e) {} };
+
+/* colour + its own mark, so nobody has to tell colours apart */
+const COL = [
+  { f: '#ff4fb8', d: '#a81c74', m: 'star' }, { f: '#3aa2ff', d: '#1560ad', m: 'ring' }, { f: '#ffcf2e', d: '#b87c00', m: 'tri' },
+  { f: '#35cf66', d: '#148038', m: 'square' }, { f: '#ff7433', d: '#ad3d0a', m: 'cross' }, { f: '#efe9ff', d: '#9483c4', m: 'gem' }];
+
+/* ---------- state ---------- */
+let B, L, level = 1, state = 'menu', left = 0, started = false, drags = 0, played = 0, revived = false, held = null, outs = [], bits = [], lastSec = 99;
+const cv = $('cv'), ctx = cv.getContext('2d');
+let cell = 40, ox = 0, oy = 0, dpr = 1;
+
+function setup(n) {
+  level = n; L = LEVELS[n - 1]; B = new BXRules.Board(L);
+  B.cases.forEach(c => { c.vx = c.x; c.vy = c.y; c.path = null; });
+  left = L.t; started = false; drags = 0; played = 0; revived = false; held = null; outs = []; bits = []; lastSec = 99;
+  $('lvl').textContent = 'LEVEL ' + n; resize(); hud();
+}
+const ovs = ['startOv', 'pauseOv', 'levelsOv', 'winOv', 'failOv'];
+const show = id => ovs.forEach(o => $(o).classList.toggle('show', o === id));
+function startLevel(n) {
+  setup(n); state = 'play'; show(null); GUI.banner.clear();
+  const first = f => LEVELS.findIndex(f) === n - 1;
+  if (n === 2) GUI.banner({ title: 'Doors only fit so much', sub: 'Colour and mark must match, and the case must fit.', ms: 3200 });
+  else if (first(l => l.cases.some(c => c[4]))) GUI.banner({ title: 'Case on rails', sub: 'A case with arrows rolls that way only.', ms: 3200 });
+  else if (first(l => l.fixed.length)) GUI.banner({ title: 'Speakers never move', sub: 'Slide the cases around them.', ms: 3200 });
+  hint();
+}
+function hud() {
+  const n = B.left(); $('left').textContent = n + (n === 1 ? ' case left' : ' cases left');
+  const s = Math.ceil(left); $('time').textContent = started ? 'Show starts in ' + (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0') : 'Clock starts when you move';
+  $('fill').style.width = Math.min(100, 100 * left / L.t) + '%'; $('bar').classList.toggle('low', left <= 10);
+}
+function hint() {   // level 1: a hand shows each move until it is done
+  const h = $('hand'), c = level === 1 && state === 'play' && !held ? (B.cases[1].out ? B.cases[0] : B.cases[1]) : null;
+  h.style.display = c && !c.out ? 'block' : 'none'; if (!c || c.out) return;
+  const d = B.doors.find(q => q.c === c.c), X = c.x + c.s.w / 2, Y = c.y + c.s.h / 2, tb = d.side === 't' || d.side === 'b', m = d.at + d.len / 2;
+  h.style.left = ox + X * cell + 'px'; h.style.top = oy + Y * cell + 'px';
+  h.style.setProperty('--dx', ((tb ? m : d.side === 'l' ? 0 : B.w) - X) * cell + 'px'); h.style.setProperty('--dy', ((tb ? (d.side === 't' ? 0 : B.h) : m) - Y) * cell + 'px');
+}
+function resize() {
+  const r = $('board').getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); if (!L) return;
+  cell = Math.min((r.width - 16) / (L.w + 1.2), (r.height - 28) / (L.h + 1.2), 84);
+  ox = (r.width - cell * L.w) / 2; oy = Math.max(cell * .6 + 12, (r.height - cell * L.h) / 2 - 14);
+  B.cases.forEach(c => c.path = null); hint();
+}
+addEventListener('resize', () => { drop(); resize(); });
+
+/* ---------- dragging ---------- */
+const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - ox) / cell, (e.clientY - r.top - oy) / cell]; };
+cv.addEventListener('pointerdown', e => {
+  if (state !== 'play' || held) return; e.preventDefault();
+  const [fx, fy] = at(e); let best = null, bd = .85 * .85;
+  B.cases.forEach(c => { if (!c.out) c.s.cells.forEach(p => {   // distance from the finger to the edge of each cell; inside = 0
+    const dx = Math.max(0, Math.abs(c.x + p[0] + .5 - fx) - .5), dy = Math.max(0, Math.abs(c.y + p[1] + .5 - fy) - .5), dd = (dx * dx + dy * dy) * 4;
+    if (dd < bd) { bd = dd; best = c; } }); });
+  if (!best) return;
+  held = { c: best, id: e.pointerId, gx: fx - best.x, gy: fy - best.y, x0: best.x, y0: best.y, cx: best.x, cy: best.y, hit: false };
+  try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+  B.sync(best); sfx(300, .05); buzz('light'); hint();
+});
+cv.addEventListener('pointermove', e => {
+  if (!held || e.pointerId !== held.id || state !== 'play') return;
+  const [fx, fy] = at(e), c = held.c, tx = fx - held.gx, ty = fy - held.gy;
+  const hit = B.drag(c, tx, ty);
+  if (!started && Math.abs(c.x - held.x0) + Math.abs(c.y - held.y0) > .15) { started = true; hud(); }
+  const rx = Math.round(c.x), ry = Math.round(c.y);
+  if (rx !== held.cx || ry !== held.cy) { held.cx = rx; held.cy = ry; sfx(190, .03, 'square', .03); }
+  // pushed into its door: out it goes
+  const d = B.exit(c, rx, ry);
+  if (d && Math.abs(c.x - rx) < .36 && Math.abs(c.y - ry) < .36 && (d.side === 't' ? -ty : d.side === 'l' ? -tx : d.side === 'b' ? ty - ry : tx - rx) > .12) return leave(c, d);
+  if (hit && !held.hit) { sfx(110, .05, 'triangle', .1); } held.hit = hit;
+});
+const up = e => { if (held && e.pointerId === held.id) drop(); };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+function drop() {
+  if (!held) return; const c = held.c, h = held; held = null;
+  c.x = Math.round(c.x); c.y = Math.round(c.y); B.sync();
+  const moved = c.x !== h.x0 || c.y !== h.y0, d = B.exit(c, c.x, c.y);
+  if (d && state === 'play') { started = true; return leave(c, d); }
+  if (moved) drags++; hint();
+}
+function leave(c, d) {
+  held = null; drags++; started = true; c.x = Math.round(c.x); c.y = Math.round(c.y); c.out = true; B.sync();
+  outs.push({ c, d, t: 0 }); d.glow = 1; hud(); GUI.bump($('left'));
+  const n = B.cases.length - B.left(); sfx(330 + n * 45, .14); setTimeout(() => sfx(495 + n * 60, .16), 90); buzz('medium');
+  if (!B.left()) win(); else hint();
+}
+
+/* ---------- win, lose ---------- */
+function report(stars, won) { try { if (NAx && NAx.reportRun) NAx.reportRun({ game: GAME, score: won ? Math.round(left * 10) + stars * 100 : 0, stars, level, won, durationMs: Math.round(played * 1000), extra: { drags, need: L.need, revived } }); } catch (e) {} }
+function win() {
+  state = 'over'; const f = left / L.t, st = revived ? 1 : f >= .4 ? 3 : f >= .15 ? 2 : 1, p = prog();
+  p.stars[level] = Math.max(p.stars[level] || 0, st); p.level = Math.max(p.level, Math.min(level + 1, LEVELS.length)); p.best = Math.max(p.best, level); store.set('bx_prog', p);
+  $('winStars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st);
+  $('winTag').textContent = `Out in ${drags} moves, ${Math.floor(left)} seconds to spare.` + (drags <= L.need ? ' Nobody can do it in fewer!' : ` Fewest possible: ${L.need}.`);
+  $('nextBtn').textContent = level < LEVELS.length ? 'NEXT LEVEL' : 'ALL LEVELS';
+  if (!calm()) for (let i = 0; i < 70; i++) bits.push({ x: Math.random() * cv.width / dpr, y: -20 - Math.random() * 160, v: 160 + Math.random() * 200, r: Math.random() * 6, c: COL[i % 6].f });
+  [523, 659, 784, 1047].forEach((q, i) => setTimeout(() => sfx(q, .2), 200 + i * 110)); buzz('success');
+  setTimeout(() => { report(st, true); show('winOv'); }, 750);
+}
+function lose() {
+  drop(); if (state !== 'play') return; state = 'over'; const n = B.left();
+  $('failTag').textContent = `The show started with ${n} ${n === 1 ? 'case' : 'cases'} still on stage.`; $('moreBtn').style.display = revived ? 'none' : '';
+  sfx(160, .5, 'sawtooth', .08); buzz('fail'); hint(); show('failOv');
+}
+const giveUp = () => { report(0, false); };
+
+/* ---------- drawing (plain shapes for now) ---------- */
+function rr(p, x, y, w, h, r) { p.moveTo(x + r, y); p.arcTo(x + w, y, x + w, y + h, r); p.arcTo(x + w, y + h, x, y + h, r); p.arcTo(x, y + h, x, y, r); p.arcTo(x, y, x + w, y, r); p.closePath(); }
+function shape(c, g) {   // one outline for the whole case: rounded cells plus bridges between neighbours
+  const p = new Path2D(), has = (x, y) => c.s.cells.some(q => q[0] === x && q[1] === y), s = cell, r = s * .17;
+  c.s.cells.forEach(([x, y]) => {
+    rr(p, x * s + g, y * s + g, s - 2 * g, s - 2 * g, r);
+    if (has(x + 1, y)) p.rect(x * s + s / 2, y * s + g, s, s - 2 * g);
+    if (has(x, y + 1)) p.rect(x * s + g, y * s + s / 2, s - 2 * g, s);
+    if (has(x + 1, y) && has(x, y + 1) && has(x + 1, y + 1)) p.rect(x * s + s / 2, y * s + s / 2, s, s);
+  });
+  return p;
+}
+function mark(kind, x, y, r, fill, line) {
+  const k = ctx; k.beginPath();
+  if (kind === 'star') for (let i = 0; i < 10; i++) { const q = i % 2 ? r * .48 : r * 1.1, a = -Math.PI / 2 + i * Math.PI / 5; k.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)); }
+  else if (kind === 'ring') { k.arc(x, y, r * .95, 0, 7); k.closePath(); k.moveTo(x + r * .42, y); k.arc(x, y, r * .42, 0, 7, true); }
+  else if (kind === 'tri') { k.moveTo(x, y - r); k.lineTo(x + r * 1.05, y + r * .8); k.lineTo(x - r * 1.05, y + r * .8); }
+  else if (kind === 'square') k.rect(x - r * .82, y - r * .82, r * 1.64, r * 1.64);
+  else if (kind === 'cross') { const a = r * .34, b = r; [[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]].forEach(q => k.lineTo(x + q[0], y + q[1])); }
+  else { k.moveTo(x, y - r * 1.1); k.lineTo(x + r * .8, y); k.lineTo(x, y + r * 1.1); k.lineTo(x - r * .8, y); }
+  k.closePath(); k.lineJoin = 'round'; k.lineWidth = Math.max(2, r * .5); k.strokeStyle = line; k.stroke(); k.fillStyle = fill; k.fill();
+}
+function markCell(c) { // the cell nearest the middle of the shape
+  if (c.mk) return c.mk; let mx = 0, my = 0; c.s.cells.forEach(p => { mx += p[0]; my += p[1]; }); mx /= c.s.cells.length; my /= c.s.cells.length;
+  if (c.s.w * c.s.h === c.s.cells.length) return c.mk = [mx, my];
+  return c.mk = c.s.cells.slice().sort((a, b) => Math.hypot(a[0] - mx, a[1] - my) - Math.hypot(b[0] - mx, b[1] - my))[0];
+}
+function drawCase(c, up) {
+  const k = COL[c.c], X = ox + c.vx * cell, Y = oy + c.vy * cell, g = cell * .045, lip = Math.max(3, cell * .08);
+  if (!c.path) { c.path = shape(c, g + lip * .3); c.face = shape(c, g + lip * .95); }
+  ctx.save(); ctx.translate(X, Y - (up ? cell * .06 : 0));
+  if (up) { ctx.save(); ctx.translate(0, cell * .16); ctx.fillStyle = 'rgba(16,4,36,.45)'; ctx.fill(c.path); ctx.restore(); }
+  ctx.lineJoin = 'round'; if (up) { ctx.lineWidth = lip * 1.1 + 5; ctx.strokeStyle = '#fff'; ctx.stroke(c.path); }
+  ctx.lineWidth = lip * 1.1; ctx.strokeStyle = '#2a0e3f'; ctx.stroke(c.path);
+  ctx.fillStyle = k.d; ctx.fill(c.path);
+  ctx.save(); ctx.clip(c.path); ctx.translate(0, -lip); ctx.fillStyle = k.f; ctx.fill(c.path); ctx.fillStyle = 'rgba(255,255,255,.38)'; ctx.fill(c.path); ctx.fillStyle = k.f; ctx.fill(c.face); ctx.restore();
+  const m = markCell(c), mx = (m[0] + .5) * cell, my = (m[1] + .5) * cell - lip / 2;
+  mark(k.m, mx, my, cell * (c.axis && (c.axis === 'h' ? c.s.w : c.s.h) === 1 ? .14 : .2), '#fff', '#2a0e3f');
+  if (c.axis) {   // rails: arrow heads at both ends
+    const h = c.axis === 'h', cs = c.s.cells, z = cell * .15; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2a0e3f'; ctx.lineWidth = Math.max(2, cell * .07);
+    const row = cs.filter(p => p[1 - (h ? 0 : 1)] === m[1 - (h ? 0 : 1)] || c.s.w * c.s.h === cs.length).map(p => p[h ? 0 : 1]), a = Math.min(...row), b = Math.max(...row) + 1;
+    [[a * cell + cell * .13, -1], [b * cell - cell * .13, 1]].forEach(([q, s]) => { ctx.beginPath(); const P = (u, v) => h ? ctx.lineTo(u, my + v) : ctx.lineTo(mx + v, u - lip / 2); P(q, 0); P(q - s * z, -z); P(q - s * z, z); ctx.closePath(); ctx.stroke(); ctx.fill(); });
+  }
+  ctx.restore();
+}
+function doorBox(d, f) { return d.side === 't' ? [d.at * cell, -f, d.len * cell, f] : d.side === 'b' ? [d.at * cell, B.h * cell, d.len * cell, f] : d.side === 'l' ? [-f, d.at * cell, f, d.len * cell] : [B.w * cell, d.at * cell, f, d.len * cell]; }
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); if (!B) return;
+  const W = B.w * cell, H = B.h * cell, f = cell * .5;
+  let p = new Path2D(); rr(p, ox - f - 4, oy - f - 4, W + 2 * f + 8, H + 2 * f + 8, f * .7); ctx.fillStyle = '#ffd84a'; ctx.fill(p);
+  p = new Path2D(); rr(p, ox - f, oy - f, W + 2 * f, H + 2 * f, f * .55); ctx.fillStyle = '#2a0e3f'; ctx.fill(p);
+  for (let y = 0; y < B.h; y++) for (let x = 0; x < B.w; x++) { ctx.fillStyle = (x + y) % 2 ? '#43207e' : '#4b268b'; ctx.fillRect(ox + x * cell, oy + y * cell, cell + .5, cell + .5); }
+  L.fixed.forEach(([x, y]) => { const X = ox + x * cell, Y = oy + y * cell, q = new Path2D(); rr(q, X + 2, Y + 2, cell - 4, cell - 4, cell * .12); ctx.fillStyle = '#150722'; ctx.fill(q); ctx.lineWidth = 2; ctx.strokeStyle = '#7a6a96'; ctx.stroke(q);
+    [[.5, .3, .13], [.5, .66, .2]].forEach(a => { ctx.beginPath(); ctx.arc(X + a[0] * cell, Y + a[1] * cell, a[2] * cell, 0, 7); ctx.fillStyle = '#54466e'; ctx.fill(); ctx.beginPath(); ctx.arc(X + a[0] * cell, Y + a[1] * cell, a[2] * cell * .4, 0, 7); ctx.fillStyle = '#150722'; ctx.fill(); }); });
+  outs.forEach(o => { ctx.save(); const b = doorBox(o.d, f), q = new Path2D(); q.rect(ox, oy, W, H); q.rect(ox + b[0], oy + b[1], b[2], b[3]); ctx.clip(q); drawCase(o.c); ctx.restore(); });
+  B.doors.forEach(d => {
+    const b = doorBox(d, f), k = COL[d.c], on = held && held.c.c === d.c, open = !B.cases.some(c => !c.out && c.c === d.c), q = new Path2D(), X = ox + b[0], Y = oy + b[1];
+    rr(q, X + 2, Y + 2, b[2] - 4, b[3] - 4, f * .22); ctx.globalAlpha = open && !d.glow ? .3 : 1; ctx.fillStyle = k.f; ctx.fill(q);
+    if (on || d.glow) { ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.stroke(q); }
+    mark(k.m, X + b[2] / 2, Y + b[3] / 2, f * .29, '#fff', '#2a0e3f'); ctx.globalAlpha = 1;
+  });
+  B.cases.forEach(c => { if (!c.out && !(held && held.c === c)) drawCase(c); });
+  if (held) drawCase(held.c, true);
+  bits.forEach(b => { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.fillStyle = b.c; ctx.fillRect(-5, -3, 10, 6); ctx.restore(); });
+}
+let last = performance.now();
+function loop(t) {
+  const dt = Math.min(.1, (t - last) / 1000); last = t;
+  if (B) {
+    if (state === 'play' && started) {
+      left = Math.max(0, left - dt); played += dt; const s = Math.ceil(left);
+      if (s !== lastSec) { lastSec = s; hud(); if (s <= 10 && s > 0) sfx(s <= 3 ? 880 : 660, .06, 'square', .04); }
+      if (left <= 0) lose();
+    }
+    const k = 1 - Math.exp(-dt * 40);
+    B.cases.forEach(c => { if (!c.out) { c.vx += (c.x - c.vx) * k; c.vy += (c.y - c.vy) * k; } });
+    outs = outs.filter(o => { o.t += dt; const u = o.t / .34, z = u * u * (Math.max(o.c.s.w, o.c.s.h) + .8), s = o.d.side; o.c.vx = o.c.x + (s === 'l' ? -z : s === 'r' ? z : 0); o.c.vy = o.c.y + (s === 't' ? -z : s === 'b' ? z : 0); return u < 1; });
+    B.doors.forEach(d => { if (d.glow) d.glow = Math.max(0, d.glow - dt * 2); });
+    bits = bits.filter(b => { b.y += b.v * dt; b.r += dt * 4; return b.y < innerHeight; });
+  }
+  draw(); requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- sound ---------- */
+let AC = null;
+function sfx(f, dur, type = 'triangle', vol = .12) {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); if (window.GUI && GUI.muted()) return;
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * (type === 'triangle' && f > 250 ? 1.4 : .7), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(AC.destination); o.start(); o.stop(t + dur);
+  } catch (e) {}
+}
+
+/* ---------- menus ---------- */
+let back = 'startOv';
+const pause = () => { if (state !== 'play') return; drop(); if (state !== 'play') return; state = 'paused'; hint(); $('pauseTag').textContent = `Level ${level} · ${$('left').textContent}`; show('pauseOv'); };
+function levels(from) {
+  back = from; const p = prog(), open = window.BX_OPEN ? LEVELS.length : p.level;
+  $('grid').innerHTML = LEVELS.map((l, i) => { const n = i + 1, s = p.stars[n] || 0; return `<button type="button" class="bx-lv${n === p.level ? ' now' : ''}" data-n="${n}" aria-label="Level ${n}"${n > open ? ' disabled' : ''}>${n}<i>${'<img src="ui/kit/star.webp" alt="">'.repeat(s)}</i></button>`; }).join('');
+  show('levelsOv');
+}
+$('grid').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b && !b.disabled) startLevel(+b.dataset.n); });
+$('levelsClose').onclick = () => show(back);
+$('startLevels').onclick = () => levels('startOv'); $('pauseLevels').onclick = () => levels('pauseOv');
+$('playBtn').onclick = () => startLevel(prog().level);
+$('nextBtn').onclick = () => level < LEVELS.length ? startLevel(level + 1) : levels('winOv');
+$('replayBtn').onclick = $('restartBtn').onclick = () => startLevel(level);
+$('resetBtn').onclick = () => { if (state === 'play') startLevel(level); };
+$('retryBtn').onclick = () => { giveUp(); startLevel(level); };
+$('moreBtn').onclick = async () => { const ok = NAx && NAx.rewarded ? await NAx.rewarded('revive') : true; if (!ok || state !== 'over') return; revived = true; left = 30; lastSec = 99; state = 'play'; show(null); hud(); };
+$('pauseBtn').onclick = pause; $('resumeBtn').onclick = () => { state = 'play'; show(null); hint(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+$('playBtn').textContent = 'PLAY LEVEL ' + prog().level;
+</script>
+<script src="ui/ui.js"></script>
+<script src="ui/game.js"></script>
+<script>GUI.sound($('sndBtn')); setup(prog().level);</script>
+<script src="lobby.js"></script>
+</body>
+</html>
